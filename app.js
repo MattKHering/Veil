@@ -37,3 +37,5 @@ window.addEventListener('pagehide',erase);
 window.addEventListener('pageshow',e=>{if(e.persisted)erase()});
 const modal=$('help-dialog');$('help').onclick=()=>modal.showModal();$('close').onclick=()=>modal.close();
 reset();
+
+$('engine-version').textContent='Engine '+(typeof VEIL_ENGINE_VERSION==='undefined'?'unknown':VEIL_ENGINE_VERSION);
