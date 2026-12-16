@@ -1,7 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const src=$('source'),out=$('output'),terms=$('terms'),approved=$('approved'),copy=$('copy'),go=$('go'),result=$('result-panel');
-let total=0,breakdown={},ready=false;
+let total=0,breakdown={},ready=false,useExperimental=false;
+const activeScrub=(...args)=>(useExperimental?scrub110:scrub)(...args);
+function showEngine(){const v=useExperimental?'1.10':'1.9';$('active-engine').textContent='Engine '+v+(useExperimental?' · Context-aware (experimental)':' · Aggressive');$('engine-version').textContent='Engine '+v;$('engine-toggle').textContent=useExperimental?'Use Engine 1.9':'Enable Engine 1.10';$('engine-toggle').setAttribute('aria-pressed',String(useExperimental));}
+$('engine-toggle').onclick=()=>{useExperimental=!useExperimental;showEngine();reset();};
 function count(){
  $('count').textContent=src.value.length.toLocaleString()+' characters';
  $('result-count').textContent=ready?out.value.length.toLocaleString()+' characters':'';
@@ -20,7 +23,7 @@ function sanitize(){
  if(!src.value.trim())return;
  if(src.value.length>150000||terms.value.length>4000){$('input-status').textContent='Use up to 150,000 characters of text and 4,000 characters of custom terms.';return}
  invalidate();$('input-status').textContent='';
- try{[out.value,total,breakdown]=scrub(src.value,terms.value,$('strict').checked)}catch{reset();$('input-status').textContent='Could not sanitize this text. Try a smaller section.';return}
+ try{[out.value,total,breakdown]=activeScrub(src.value,terms.value,$('strict').checked)}catch{reset();$('input-status').textContent='Could not sanitize this text. Try a smaller section.';return}
  summary();$('status').textContent=total?total+' automatic redaction'+(total===1?'':'s')+'. Review the result.':'No automatic redactions found. Check the text carefully.';
  showReady(true);out.scrollTop=0;
  if(window.matchMedia('(max-width: 760px)').matches){src.blur();$('result-title').focus({preventScroll:true});result.scrollIntoView({block:'start',behavior:'instant'})}
@@ -30,12 +33,12 @@ src.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e
 $('sample').onclick=()=>{if(src.value)return;src.value='Ticket #004829 | Customer: Northwind Fabrication LLC\nContact: Maya Chen <maya@example.com>\n\nMaya reported that the packing slip prints twice when closing WO-9135. The issue affects part number AX-420B on PO #71025 and sales order SO-5841.\n\nInvoice: INV-80012\nPlease check the print queue and call (202) 555-0147.';reset()};
 copy.onclick=async()=>{if(!approved.checked||!ready||!out.value.trim())return;const v=out.value;try{await navigator.clipboard.writeText(v);if(out.value===v&&approved.checked)$('status').textContent='Copied to clipboard.'}catch{out.focus();out.select();$('status').textContent='Text selected. Use your device’s Copy command.'}};
 $('manual').onclick=()=>{const a=out.selectionStart,b=out.selectionEnd;if(a===b){$('check').textContent='Select text in the sanitized result first.';return}out.setRangeText('XXXXXXX',a,b,'end');out.oninput();out.focus()};
-$('rescan').onclick=()=>{const candidate=out.value.replace(/\b(?:Ticket|WO|PO|SO)?X{3,}\b/gi,' ');try{const [,n]=scrub(candidate,terms.value,$('strict').checked);$('check').textContent=n?n+' remaining pattern match'+(n===1?'':'es')+'. Review for identifying details.':'No remaining rule matches. This is not a guarantee of anonymity.'}catch{$('check').textContent='Unable to check this text.'}};
-function erase(){src.value=terms.value='';$('strict').checked=true;$('settings').open=false;reset()}
+$('rescan').onclick=()=>{const candidate=out.value.replace(/\b(?:Ticket|WO|PO|SO)?X{3,}\b/gi,' ');try{const [,n]=activeScrub(candidate,terms.value,$('strict').checked);$('check').textContent=n?n+' remaining pattern match'+(n===1?'':'es')+'. Review for identifying details.':'No remaining rule matches. This is not a guarantee of anonymity.'}catch{$('check').textContent='Unable to check this text.'}};
+function erase(){useExperimental=false;showEngine();src.value=terms.value='';$('strict').checked=true;$('settings').open=false;reset()}
 $('clear').onclick=()=>{erase();src.focus()};
 window.addEventListener('pagehide',erase);
 window.addEventListener('pageshow',e=>{if(e.persisted)erase()});
 const modal=$('help-dialog');$('help').onclick=()=>modal.showModal();$('close').onclick=()=>modal.close();
 reset();
 
-$('engine-version').textContent='Engine '+(typeof VEIL_ENGINE_VERSION==='undefined'?'unknown':VEIL_ENGINE_VERSION);
+showEngine();
