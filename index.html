@@ -1,16 +1,41 @@
-<!doctype html><html lang="en" translate="no"><meta charset="utf-8">
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; script-src 'self'; style-src 'self'">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>Veil • Ticket sanitizer</title><script defer src="engine.js"></script><script defer src="app.js"></script>
-<link rel="stylesheet" href="styles.css">
-<header><div class="logo"><svg viewBox="0 0 36 36" fill="currentColor"><path fill="currentColor" stroke="none" d="M0 5h9l9 24-2 4h-5zm13 0h9l3 8-5 12zm13 0h10l-8 20-2-5 3-8z"/></svg>Veil</div><button id="help" data-i="help">How it works</button></header>
-<main><div class="hero"><svg id="wave" viewBox="0 0 300 115" aria-hidden="true"></svg><h1>Ticket sanitizer</h1><p>Remove identifying details from support tickets and work orders.</p></div>
-<section><nav><div><button id="original" data-i="file" aria-pressed="true">Original</button><button id="result" data-i="shield" disabled>Sanitized</button></div><button id="sample" data-i="flask">Try sample</button></nav>
-<div id="status" role="status"></div>
-<textarea id="source" aria-label="Original ticket" placeholder="Paste your ticket, work order, or invoice here…" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
-<textarea id="output" aria-label="Editable sanitized text" hidden autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
-<div id="review" class="review-panel" hidden><strong>Review required</strong><div class="chips" id="summary"></div><p>Read the entire result. Add missed names or identifiers under Custom terms and sanitize again, or select sensitive output and redact it manually.</p><div class="row actions"><button id="manual" type="button">Redact selected text</button><button id="rescan" type="button">Check remaining patterns</button></div><p id="check" role="status"></p><label><input type="checkbox" id="approved">I have reviewed this output for identifying and confidential information.</label></div><footer><span id="count">0 characters</span><div class="row"><button id="clear" data-i="trash">Clear</button><button id="go" class="primary" data-i="star">Sanitize</button><button id="copy" class="primary" data-i="copy" hidden>Copy text</button></div></footer></section>
-<details><summary data-i="sliders">Custom terms <small>Optional</small><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><textarea id="terms" aria-label="Custom terms, one per line" placeholder="One term per line, such as a company nickname, plant name, or internal project code" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea><label class="mode"><input type="checkbox" id="strict" checked>Strict detection (also masks unlabelled numbers, codes and uppercase tokens)</label><div class="subnote">Turning strict detection off preserves more technical context but may miss identifiers.</div></details>
-<div class="row note" data-i="lock">Processed in your browser. No ticket uploads, analytics or application storage.</div><div class="note version">VEIL • Preserve the context. Conceal the identity.</div></main>
-<dialog><strong>How Veil works</strong><p>Paste plain text and add any internal names or aliases under Custom terms. Each line matches a literal phrase, ignoring case, even inside other words.</p><p>Sanitize replaces likely names, companies, addresses, contact details, dates and reference numbers with labels. Work order identifiers are masked with x characters. Repeated matches keep the same label within a run. Work-order references are replaced as a whole, with each identifier letter or digit masked by x (for example, wo 1111 becomes [WO xxxx]).</p><p>Rules can miss identifiers and remove useful details. Review and edit the sanitized text before copying. Rerunning replaces your edits. Clear removes all fields, including custom terms, but leaves your device clipboard alone.</p><p>Use synthetic data until approved for your environment. No FedRAMP status has been verified.</p><button id="close" class="primary">Got it</button></dialog>
-</html>
+<title>Veil — Ticket sanitizer</title>
+<link rel="stylesheet" href="styles.css?v=2">
+<script defer src="engine.js"></script>
+<script defer src="app.js?v=2"></script>
+</head>
+<body>
+<header><div class="header-inner"><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M0 5h9l9 24-2 4h-5zm13 0h9l3 8-5 12zm13 0h10l-8 20-2-5 3-8z"/></svg><span>Veil</span><span class="brand-divider"></span><span class="brand-label">Ticket sanitizer</span></div><button id="help" class="quiet">Help</button></div></header>
+<main>
+<div class="intro"><div><h1>Sanitize a ticket</h1><p>Remove customer details before sharing a ticket.</p></div><span class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3"/></svg>Local processing</span></div>
+<div class="workspace">
+<section class="panel" aria-labelledby="source-title">
+<div class="panel-head"><h2 id="source-title">Original text</h2><button id="sample" class="quiet">Try an example</button></div>
+<textarea id="source" aria-labelledby="source-title" placeholder="Paste a ticket, email or work order here." autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+<div class="panel-footer"><span id="count" class="muted">0 characters</span><div class="actions"><button id="clear" class="secondary" disabled>Clear all</button><button id="go" class="primary" disabled>Sanitize</button></div></div>
+<div id="input-status" class="message" role="status"></div>
+<details id="settings"><summary>Additional redaction settings</summary><div class="settings-body"><label for="terms">Custom words or phrases</label><p>Names, nicknames, project codes or other details to remove. Enter one per line.</p><textarea id="terms" placeholder="Example Company&#10;Internal project name" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea><label class="check"><input type="checkbox" id="strict" checked><span>Strict detection<small>Also masks unlabelled numbers and codes. Turning this off may miss identifiers.</small></span></label></div></details>
+</section>
+<section class="panel result-panel" id="result-panel" aria-labelledby="result-title" data-ready="false">
+<div class="panel-head"><h2 id="result-title" tabindex="-1">Sanitized text</h2><span id="result-count" class="muted"></span></div>
+<div id="empty" class="empty"><p>Your sanitized ticket will appear here.</p><span>Paste text and select Sanitize to get started.</span></div>
+<textarea id="output" aria-labelledby="result-title" hidden autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+<div id="review" hidden>
+<div id="status" class="message" role="status"></div>
+<div class="review-tools"><details class="breakdown"><summary>What was removed</summary><div id="summary" class="summary-list"></div></details><div class="actions review-actions"><button id="manual" class="quiet">Redact selection</button><button id="rescan" class="quiet">Check again</button></div></div>
+<p id="check" class="message" role="status"></p>
+<div class="review-footer"><label class="check"><input type="checkbox" id="approved"><span>I reviewed the text for sensitive details.</span></label><button id="copy" class="primary" disabled>Copy text</button></div>
+<p class="review-note">You can edit the result directly. Automated redaction can miss details.</p>
+</div>
+</section>
+</div>
+<footer class="site-footer">Text stays in this browser. No uploads or application storage. <span>Use only in an approved environment.</span></footer>
+</main>
+<dialog id="help-dialog" aria-labelledby="help-title"><h2 id="help-title">Using Veil</h2><ol><li>Paste a ticket in Original text.</li><li>Add known sensitive names or phrases under Additional redaction settings.</li><li>Select Sanitize, then read and edit the result.</li><li>Confirm your review and copy the sanitized text.</li></ol><p>Work orders such as <code>wo 1111</code> become <code>[WO xxxx]</code>. Other detected identifiers get numbered labels. Custom terms match literally, ignoring case, including within words.</p><p>Clear all removes both text fields and settings, not your device clipboard. Sanitizing again replaces edited output.</p><p>Veil uses rules, not AI. Rules can miss sensitive information. No FedRAMP authorization or compliance assessment is claimed.</p><button id="close" class="primary">Close</button></dialog>
+</body></html>
