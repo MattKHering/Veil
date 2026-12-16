@@ -10,7 +10,7 @@ A dependency-free, browser-based sanitizer for support tickets, work orders, inv
 3. Review the editable result and category counts. Redact selected text manually or rerun with additional custom terms.
 4. Check remaining patterns, review every line, affirm the review and copy. Clear when finished.
 
-Work order references such as `wo 1111` become `[WO xxxx]`. Other identifiers become numbered labels. Mask length and punctuation may still reveal information.
+Detected identifiers are replaced with uppercase X masks. Work order references such as `wo 1111` become `WOXXXXX`; PO and SO prefixes are retained when present. Category-based fixed mask widths avoid revealing exact identifier lengths. Phone numbers retain their punctuation and digit count, which may still reveal formatting information.
 
 ## Deploy
 Publish the repository root on GitHub Pages from the main branch. No build, dependencies, API keys, or database. For local use, serve the directory with a trusted local static server bound to loopback (e.g. `python -m http.server 8000 --bind 127.0.0.1`) and open http://127.0.0.1:8000. After assets load, sanitization requires no network connection.
