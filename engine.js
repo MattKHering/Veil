@@ -1,13 +1,13 @@
 function scrub(raw,custom,strict=true){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set();
-const add=(a,b,k)=>hits.push({a,b,k});
+const add=(a,b,k,replacement=null)=>hits.push({a,b,k,replacement});
 function scan(k,re,n=0){
  for(const m of s.matchAll(new RegExp(re.source,re.flags.includes('d')?re.flags:re.flags+'d'))){
  let v=m[n].trim();if(!v)continue;
  if(/^(?:PO|SO|WO|PN|SKU|ID|INV|IT|PDF|ERP|API|SQL|UI|USA|Work Order|Purchase Order|Sales Order|Part Number|Ticket Number|Invoice Number|Customer Name|Company Name|Order Number|Serial Number|Contact Name|User Name|Support Ticket)$/i.test(v)&&m[0]===v&&k!=='Custom')continue;
  let a=m.indices[n][0]+m[n].indexOf(v);
- add(a,a+v.length,k);
+ add(a,a+v.length,k,k==='Phone'?v.replace(/[\p{L}\p{N}]/gu,'X'):null);
  if(k==='Name'||k==='Company')for(let w of v.split(/[^\p{L}]+/u))if(w.length>=3&&!/^(the|and|for|from|with|inc|llc|ltd|corp|company|work|order|part|ticket|support|service|customer|sales|please|team|error|issue|system|invoice|purchase|does|not|new|has|was|cannot|when|after|before|open|closed|failed|unable|missing|number|request|case|status|update|print|printing|line|item|details|name|contact|address|email|phone|total|date|amount|description|notes|problem|resolution|steps|expected|actual|results|priority|high|low|medium|production|operations|shipping|billing|report|user|help|desk|portal|page|screen|manager|department|login|access|denied|button)$/i.test(w))aliases.add(w.toLowerCase());
  }}
 for(let term of new Set(norm(custom).split('\n').map(v=>v.trim()).filter(Boolean))){
@@ -49,8 +49,19 @@ const fields=/\b(invoice|inv|work[ -]?order|w\/?o|purchase[ -]?order|p\.?\/?o\.?
 for(let m of s.matchAll(fields)){
 let [whole,label,sep,v]=m;if(!/\d/.test(v)&&!/[#:=]|\w/i.test(sep)&&!/^[A-Z]{3,}$/.test(v))continue;
 let k=/^inv/i.test(label)?'Invoice':/^(work|w\/?o)/i.test(label)?'WO':/^(purchase|p\.?\/?o)/i.test(label)?'PO':/^(sale|s\/?o)/i.test(label)?'SO':/^(part|p\/?n|sku|item)/i.test(label)?'Part':'ID';
-if(k==='WO' && /\d/.test(v))add(m.index,m.index+whole.length,k);
-else add(m.index+whole.length-v.length,m.index+whole.length,k)}
+const widths={WO:5,PO:6,SO:5,Invoice:9,Part:7,ID:5};
+let mask='X'.repeat(widths[k]);
+const short=/^(?:w\/?o|p\.?\/?o\.?|s\/?o)$/i.test(label);
+if(short&&['WO','PO','SO'].includes(k)){
+ add(m.index,m.index+whole.length,k,k+mask);
+}else if(/^ticket$/i.test(label)&&/\d/.test(v)){
+ add(m.index,m.index+whole.length,k,label+mask);
+}else{
+ const prefix=({WO:/^WO[-./_]/i,PO:/^PO[-./_]/i,SO:/^SO[-./_]/i})[k];
+ if(prefix&&prefix.test(v))mask=k+mask;
+ const start=m.index+whole.length-v.length;
+ add(start,start+v.length,k,mask);
+}}
 scan('ID',/\b(?:WO|PO|SO|INV|PN|SKU|INC|TKT|REQ|RMA)[-#]?\d[\w-]*/gi);
 scan('ID',/(?:#|@)[\w.-]+|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g);
 if(strict)scan('ID',/\b(?:\w*\d\w*|[A-Z]{2,}|[A-Z][a-z]+[A-Z]\w*|\w+_\w+)\b/g);
@@ -58,10 +69,20 @@ scan('ID',/\b(?:[a-z0-9_-]+\\[a-z0-9_.-]+|[\w.-]+\.(?:pdf|xlsx?|docx?|csv|png|jp
 for(let m of s.matchAll(/[\p{L}]+/gu))if(aliases.has(m[0].toLowerCase()))add(m.index,m.index+m[0].length,'Alias');
 hits.sort((x,y)=>x.a-y.a||y.b-x.b);
 let ranges=[];
-for(let h of hits){let last=ranges.at(-1);if(last&&h.a<last.b)last.b=Math.max(last.b,h.b);else ranges.push(h)}
-let pos=0,out='',seen=new Map(),counts={},summary={};
-for(let {a,b,k} of ranges){summary[k]=(summary[k]||0)+1;let key=s.slice(a,b).toLowerCase();if(k==='WO' && /\d/.test(key)){out+=s.slice(pos,a)+'[WO '+key.replace(/^(?:work[ -]?order|w\/?o)\b[ \t]*(?:number|num|no\.?|id|code)?[ \t]*[:=#-]?[ \t]*#?[ \t]*/i,'').replace(/[a-z0-9]/gi,'x')+']';pos=b;continue}if(!seen.has(key)){counts[k]=(counts[k]||0)+1;seen.set(key,'['+k+' '+counts[k]+']')}
-out+=s.slice(pos,a)+seen.get(key);pos=b}
+for(let h of hits){let last=ranges.at(-1);if(last&&h.a<last.b){last.b=Math.max(last.b,h.b);last.members.push(h)}else ranges.push({...h,members:[h]})}
+let pos=0,out='',summary={};
+const widths={Company:7,Email:6,Name:6,Alias:4,Location:7,Address:9,Date:6,Network:9,Secret:9,Link:9,Custom:7,WO:5,PO:6,SO:5,Invoice:9,Part:7,ID:5};
+for(let {a,b,k,members} of ranges){
+ const raw=s.slice(a,b);
+ const exact=members.find(h=>h.a===a&&h.b===b&&h.replacement!==null);
+ const hasCustom=members.some(h=>h.k==='Custom');
+ let replacement;
+ if(exact&&!hasCustom){k=exact.k;replacement=exact.replacement}
+ else if(k==='Name'&&!/\s/u.test(raw)){replacement='XXXX'}
+ else replacement='X'.repeat(widths[k]||7);
+ summary[k]=(summary[k]||0)+1;
+ out+=s.slice(pos,a)+replacement;pos=b;
+}
 return [out+s.slice(pos),ranges.length,summary]}
 
 if(typeof module !== 'undefined') module.exports={scrub};
