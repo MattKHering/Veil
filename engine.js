@@ -5,6 +5,7 @@ const add=(a,b,k,replacement=null)=>hits.push({a,b,k,replacement});
 function scan(k,re,n=0){
  for(const m of s.matchAll(new RegExp(re.source,re.flags.includes('d')?re.flags:re.flags+'d'))){
  let v=m[n].trim();if(!v)continue;
+ if(k==='Name'&&/^(?:he|she|they|we|i|it|you|customer|client|user|someone|anyone|everyone|the|this|that)$/i.test(v))continue;
  if(/^(?:PO|SO|WO|PN|SKU|ID|INV|IT|PDF|ERP|API|SQL|UI|USA|Work Order|Purchase Order|Sales Order|Part Number|Ticket Number|Invoice Number|Customer Name|Company Name|Order Number|Serial Number|Contact Name|User Name|Support Ticket)$/i.test(v)&&m[0]===v&&k!=='Custom')continue;
  let a=m.indices[n][0]+m[n].indexOf(v);
  add(a,a+v.length,k,k==='Phone'?v.replace(/[\p{L}\p{N}]/gu,'X'):null);
@@ -18,19 +19,30 @@ const boundaryWord = "(?!(?:a|an|the|at|from|in|on|with|to|for|and|by|when|that|
 const entityWord = boundaryWord + word;
 const entity = entityWord + "(?:[ \\t]+" + entityWord + "){0,5}?";
 const suffix = "(?:llc|llp|ltd|inc|plc|corp(?:oration)?)";
-const reportingVerb = "(?:reported|called|asked|said|emailed|confirmed|requested|noticed|wrote)";
+const reportingVerb = "(?:reported|called|asked|said|emailed|confirmed|requested|noticed|wrote|mentioned|explained|stated)";
 // Clear grammatical boundaries allow lowercase names and organizations to be matched separately.
 const affiliation = new RegExp("\\b(" + entityWord + "(?:[ \\t]+" + entityWord + "){0,3})[ \\t]+(?:at|from)[ \\t]+(?:the[ \\t]+)?(" + entity + "(?:,?[ \\t]+" + suffix + ")?)(?=[ \\t]+" + reportingVerb + "\\b)", "giu");
 scan('Name', affiliation, 1);
 scan('Company', affiliation, 2);
 scan('Company', new RegExp("\\b(" + entity + ",?[ \\t]+" + suffix + ")\\b", "giu"), 1);
-scan('Location', new RegExp("\\b(?:at|from|in|to|near|inside)[ \\t]+(?:the[ \\t]+)?(" + entity + ")[ \\t]+(?:plant|facility|warehouse|campus|branch|depot|office)\\b", "giu"), 1);
+scan('Location', new RegExp("\\b(?:at|from|in|to|near|inside)[ \\t]+(?:(?:the|their|our|your)[ \\t]+)?(" + entity + ")[ \\t]+(?:plant|facility|warehouse|campus|branch|depot|office)\\b", "giu"), 1);
+
+
+// Informal notes: use surrounding grammar rather than capitalization alone.
+const personWord = "(?!(?:the|a|an|this|that|he|she|they|we|i|it|someone|anyone|customer|client|user|support|team|staff|company|vendor|about|regarding|at|from|in|on|for|to|with|and|is|was|are|were|said|reported|mentioned|confirmed|called|asked|wrote|explained|stated|noted|noticed|today|yesterday|tomorrow|morning|afternoon)\\b)" + word;
+const person = personWord + "(?:[ \\t]+" + personWord + "){0,2}?";
+const timeBoundary = "(?:this[ \\t]+(?:morning|afternoon|evening|week)|today|yesterday|last[ \\t]+(?:night|week)|about|regarding|because|and|said|reported|called|mentioned|confirmed|asked|explained|stated)";
+const casualCompany = new RegExp("\\b(?:call[ \\t]+from|heard[ \\t]+from|spoke[ \\t]+(?:to|with)|talked[ \\t]+(?:to|with)|email[ \\t]+from|message[ \\t]+from)[ \\t]+(" + person + ")[ \\t]+(?:at|from)[ \\t]+(?:the[ \\t]+)?(" + entity + ")(?=[ \\t]+" + timeBoundary + "\\b|[,.!?;\\n]|$)", "giu");
+scan('Name',casualCompany,1);
+scan('Company',casualCompany,2);
+scan('Name',new RegExp("\\b(?:according[ \\t]+to|spoke[ \\t]+(?:to|with)|talked[ \\t]+(?:to|with)|call[ \\t]+from|heard[ \\t]+from)[ \\t]+(" + person + ")(?=[ \\t]+(?:at|from|about|regarding|said|reported|mentioned|confirmed|today|yesterday)\\b|[,;.!?\\n]|$)","giu"),1);
+scan('Name',new RegExp("\\b(" + personWord + ")[ \\t]+(?:said|reported|mentioned|confirmed|emailed|requested|explained|stated|wants)[ \\t]+","giu"),1);
 
 scan('Secret',/\b(?:gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|sk-[a-z0-9_-]{16,}|AKIA[A-Z0-9]{16}|eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+)\b/gi);
 scan('Secret',/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g);
 scan('Secret',/\b(?:password|passwd|api[ _-]?key|access[ _-]?token|authorization|secret|token)\s*[:=]\s*[^\n;,]+/gi);
 scan('Link',/(?:https?:\/\/|www\.|ftp:\/\/|\\\\)[^\s<>"]+/gi);
-scan('Email',/(?<![\w.+%-])[\w.+%-]+@[\w.-]+/gi);
+scan('Email',/(?<![\w.+%-])[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/gi);
 scan('Network',/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d+|:\d+)?\b|\b(?:[\da-f]{2}[:-]){5}[\da-f]{2}\b|(?<![\w:])(?:[a-f\d]{0,4}:){2,7}[a-f\d]{0,4}(?![\w:])|\b(?:[\w-]+\.)+(?:co|com|org|net|io|biz|edu|gov|us|uk|ca|local|internal|dev|app|tech|mil|ai|info)\b/gi);
 scan('Address',/\b(?:\d{1,6}[ \t]+(?:[\w.'-]+[ \t]+){1,7}(?:road|rd|street|st|ave|avenue|lane|ln|drive|dr|boulevard|blvd|way|highway|hwy|court|ct|pkwy|parkway|circle|cir)|P\.?O\.? Box \d+)\b[^;\n|]*/gi);
 scan('Location',/\b[A-Z][a-z]+(?: [A-Z][a-z]+){0,3},? [A-Z]{2} \d{5}(?:-\d{4})?\b/g);
@@ -42,10 +54,10 @@ scan('Name',/\b(?:requested by|created by|assigned to|reported by|submitted by|a
 scan('Company',/\b(?:[A-Z][\w&'.-]*[ \t]+){0,5}[A-Z][\w&'.-]*,?[ \t]+(?:Inc|Ltd|LLC|LLP|PLC|Corp|Corporation|Company|Co|Manufacturing|Industries|Solutions|Technologies|Systems|Hospital|Enterprises|Group|Services|Fabrication|Engineering|Logistics|Products|Supply|Metals|Works|Tooling)\b\.?/g);
 scan('Company',/\b(?:at|for|from|with|company|customer|client|vendor|supplier|by) +([A-Z][\w&'.-]*(?: +[A-Z][\w&'.-]*){0,4})/g,1);
 scan('Name',/\b(?:Hi|Hello|Dear|Hey|Thanks|Regards|Contact|Call|Ask|Mr|Mrs|Ms|Dr|called|contact|ask|spoke to|assigned to|emailed|reported by)[,.! ]+[ \t\n]*([\p{Lu}][\p{L}'’-]+(?: +[\p{Lu}][\p{L}'’-]+){0,2})/gu,1);
-scan('Name',/\b([\p{Lu}][\p{L}'’-]+) +(?:reported|said|called|asked|sent|needs|requested|confirmed|emailed|from|at|noticed|is having|cannot|can't|wrote|here)\b/gu,1);
+scan('Name',/\b([\p{Lu}][\p{L}'’-]+) +(?:reported|said|called|asked|sent|needs|requested|confirmed|mentioned|explained|stated|emailed|from|at|noticed|is having|cannot|can't|wrote|here)\b/gu,1);
 scan('Name',/^[ \t]*([\p{Lu}][\p{L}'’-]{2,})[ \t]*$/gmu,1);
-scan('Name',/\b[\p{Lu}][\p{Ll}'’-]+(?: +(?:[A-Z]\. |van |de )?[\p{Lu}][\p{Ll}'’-]+){1,3}\b/gu);
-const fields=/\b(invoice|inv|work[ -]?order|w\/?o|purchase[ -]?order|p\.?\/?o\.?|sales?[ -]?order|s\/?o|ticket|case|incident|part(?:[ -]?(?:number|no))?|p\/n|pn|sku|item|serial|s\/n|sn|job|quote|order|batch|lot|tracking|shipment|rma|account|customer|asset|device|model|product|contract|reference|ref|id|drawing|estimate|project|material|equipment|routing|employee|tax|cage|uei|duns|code)\b([ \t]*(?:number|num|no\.?|id|code)?[ \t]*[:=#-]?[ \t]*#?[ \t]*)([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi;
+scan('Name',/\b(?!(?:Job|Order|Work|Purchase|Sales|Part|Serial|Invoice|Ticket|Case|Customer|Account|Quote|Lot|Batch|Expected|Actual|Error|Tracking|Asset|Contact|Reference|Project|Material|Device|Item|Product)\b)[\p{Lu}][\p{Ll}'’-]+(?: +(?:[A-Z]\. |van |de )?[\p{Lu}][\p{Ll}'’-]+){1,3}\b/gu);
+const fields=/\b(invoice|inv|work[ -]?order|w\/?o|purchase[ -]?order|p\.?\/?o\.?|sales?[ -]?order|s\/?o|ticket|case|incident|part(?:[ -]?(?:number|no))?|p\/n|pn|sku|item|serial|s\/n|sn|job|quote|order|batch|lot|tracking|shipment|rma|account|acct|customer(?:[ -]?acct)?|asset|device|model|product|contract|reference|ref|id|drawing|estimate|project|material|equipment|routing|employee|tax|cage|uei|duns|code)\b([ \t]*(?:number|num|no\.?|id|code)?[ \t]*[:=#-]?[ \t]*#?[ \t]*)([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi;
 for(let m of s.matchAll(fields)){
 let [whole,label,sep,v]=m;if(!/\d/.test(v)&&!/[#:=]|\w/i.test(sep)&&!/^[A-Z]{3,}$/.test(v))continue;
 let k=/^inv/i.test(label)?'Invoice':/^(work|w\/?o)/i.test(label)?'WO':/^(purchase|p\.?\/?o)/i.test(label)?'PO':/^(sale|s\/?o)/i.test(label)?'SO':/^(part|p\/?n|sku|item)/i.test(label)?'Part':'ID';
@@ -60,10 +72,22 @@ if(short&&['WO','PO','SO'].includes(k)){
  const prefix=({WO:/^WO[-./_]/i,PO:/^PO[-./_]/i,SO:/^SO[-./_]/i})[k];
  if(prefix&&prefix.test(v))mask=k+mask;
  const start=m.index+whole.length-v.length;
- add(start,start+v.length,k,mask);
+ const hash=sep.lastIndexOf('#');
+ add(hash>=0?m.index+label.length+hash:start,start+v.length,k,mask);
 }}
+// Compact, spaced, punctuated and mixed-case order abbreviations.
+for(const m of s.matchAll(/\b(w[./]?o\.?|p[./]?o\.?|s[./]?o\.?)[ \t]*(?:[:=#-][ \t]*){0,3}([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi)){
+ const [whole,label,v]=m;
+ if(!/\d/.test(v))continue;
+ const kind=label.replace(/[./]/g,'').toUpperCase();
+ add(m.index,m.index+whole.length,kind,kind+'X'.repeat(kind==='PO'?6:5));
+}
+for(const m of s.matchAll(/\b(ticket|case|order|inv|invoice|job|quote|lot|batch|serial|pn|sku|acct)(\d[\w-]*)\b/gi)){
+ const label=m[1],kind=/^inv/i.test(label)?'Invoice':/^(pn|sku)$/i.test(label)?'Part':'ID';
+ add(m.index,m.index+m[0].length,kind,label+'X'.repeat(kind==='Invoice'?9:kind==='Part'?7:5));
+}
 scan('ID',/\b(?:WO|PO|SO|INV|PN|SKU|INC|TKT|REQ|RMA)[-#]?\d[\w-]*/gi);
-scan('ID',/(?:#|@)[\w.-]+|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g);
+scan('ID',/(?:#|@)[\w.-]*\w|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g);
 if(strict)scan('ID',/\b(?:\w*\d\w*|[A-Z]{2,}|[A-Z][a-z]+[A-Z]\w*|\w+_\w+)\b/g);
 scan('ID',/\b(?:[a-z0-9_-]+\\[a-z0-9_.-]+|[\w.-]+\.(?:pdf|xlsx?|docx?|csv|png|jpe?g|zip|txt))\b/gi);
 for(let m of s.matchAll(/[\p{L}]+/gu))if(aliases.has(m[0].toLowerCase()))add(m.index,m.index+m[0].length,'Alias');
