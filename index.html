@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; script-src 'self'; style-src 'self'">
 <title>Veil — Ticket sanitizer</title>
 <link rel="stylesheet" href="styles.css?v=2">
-<script defer src="engine.js"></script>
-<script defer src="app.js?v=2"></script>
+<script defer src="engine.js?v=3"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <header><div class="header-inner"><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M0 5h9l9 24-2 4h-5zm13 0h9l3 8-5 12zm13 0h10l-8 20-2-5 3-8z"/></svg><span>Veil</span><span class="brand-divider"></span><span class="brand-label">Ticket sanitizer</span></div><button id="help" class="quiet">Help</button></div></header>
@@ -37,5 +37,5 @@
 </div>
 <footer class="site-footer">Text stays in this browser. No uploads or application storage. <span>Use only in an approved environment.</span></footer>
 </main>
-<dialog id="help-dialog" aria-labelledby="help-title"><h2 id="help-title">Using Veil</h2><ol><li>Paste a ticket in Original text.</li><li>Add known sensitive names or phrases under Additional redaction settings.</li><li>Select Sanitize, then read and edit the result.</li><li>Confirm your review and copy the sanitized text.</li></ol><p>Work orders such as <code>wo 1111</code> become <code>[WO xxxx]</code>. Other detected identifiers get numbered labels. Custom terms match literally, ignoring case, including within words.</p><p>Clear all removes both text fields and settings, not your device clipboard. Sanitizing again replaces edited output.</p><p>Veil uses rules, not AI. Rules can miss sensitive information. No FedRAMP authorization or compliance assessment is claimed.</p><button id="close" class="primary">Close</button></dialog>
+<dialog id="help-dialog" aria-labelledby="help-title"><h2 id="help-title">Using Veil</h2><ol><li>Paste a ticket in Original text.</li><li>Add known sensitive names or phrases under Additional redaction settings.</li><li>Select Sanitize, then read and edit the result.</li><li>Confirm your review and copy the sanitized text.</li></ol><p>Work orders such as <code>wo 1111</code> become <code>WOXXXXX</code>. Sensitive values are replaced with uppercase X masks. Common order prefixes and phone formatting are retained. Mask widths are fixed by category rather than the original identifier length (except phone formatting). Custom terms match literally, ignoring case, including within words.</p><p>Clear all removes both text fields and settings, not your device clipboard. Sanitizing again replaces edited output.</p><p>Veil uses rules, not AI. Rules can miss sensitive information. No FedRAMP authorization or compliance assessment is claimed.</p><button id="close" class="primary">Close</button></dialog>
 </body></html>
