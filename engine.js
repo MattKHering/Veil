@@ -1,18 +1,23 @@
 function scrub(raw,custom,strict=true){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set(),phrases=new Set(),technical=[];
-for(const re of [/\b(?:error(?: code)?|HRESULT|stop code)\s*[:=]?\s*0x[\da-f]+\b/gi,/\b(?:Windows|macOS|Ubuntu|Android|iOS|version|build)\s+\d[\w.]*\b/gi,/\b\d+(?:\.\d+)?\s+(?:seconds?|minutes?|hours?|milliseconds?|labels?|jobs?|attempts?|copies|pages|times|came out)\b/gi])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
-const add=(a,b,k,replacement=null)=>hits.push({a,b,k,replacement});
+for(const re of [/\b(?:error(?: code)?|HRESULT|stop code)\s*[:=]?\s*(?:0x[\da-f]+|\d{1,8})\b/gi,/\b(?:HTTP|HTTPS|SQL error)\s+\d{3,5}\b/gi,/\b(?:Windows|macOS|Ubuntu|Android|iOS|version|build|NET)\s+\d[\w.]*(?:[ \t]+\d{2}H[12])?\b/gi,/\b(?:CPU|GPU|RAM|SQL|HTTP|HTTPS|API|ERP|UI|PDF|MAC|IPv[46])\b/g,/\b\d+(?:\.\d+)?\s*(?:seconds?|minutes?|hours?|milliseconds?|labels?|jobs?|attempts?|copies|pages|times|pieces|came out|GB|MB|KB|TB)\b/gi,/\b\d+(?:\.\d+)?(?=%)/g,/\b(?:quantity should be|screen shows|approximately|out of)\s+\d+(?:\.\d+)?\b/gi])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
+const ordinary=/^(?:inventory|shipping|production|accounting|support|system|operations|billing|database|application|error|issue|problem|report|totals|floor|customer|work|order|print|printing|quantity|windows|version|http|https|sql|cpu|gpu|ram|net|gb|mb|kb|tb|mac|ipv6|ipv4|still|already|apparently|currently|initially|also)$/i;
+const fold=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const grammatical=(a,b)=>/^(?:will|may)$/i.test(s.slice(a,b))&&/^\s+(?:try|check|look|send|call|test|update|run|restart|review|follow|contact|be|have|do|get|make|need|not|let|see|return|confirm|wait)\b/i.test(s.slice(b))||/^hope$/i.test(s.slice(a,b))&&/^\s+(?:this|that|it|we|you|they|to|for)\b/i.test(s.slice(b));
+const add=(a,b,k,replacement=null)=>{if((k==='Alias'||k==='Name')&&grammatical(a,b))return;hits.push({a,b,k,replacement})};
+
 function scan(k,re,n=0,generic=false){
  for(const m of s.matchAll(new RegExp(re.source,re.flags.includes('d')?re.flags:re.flags+'d'))){
  let v=m[n].trim();if(!v)continue;
+ if(k==='Name'&&ordinary.test(v))continue;
  if(k==='Name'&&/^(?:he|she|they|we|i|it|you|customer|client|user|someone|anyone|everyone|the|this|that)$/i.test(v))continue;
  if(/^(?:PO|SO|WO|PN|SKU|ID|INV|IT|PDF|ERP|API|SQL|UI|USA|Work Order|Purchase Order|Sales Order|Part Number|Ticket Number|Invoice Number|Customer Name|Company Name|Order Number|Serial Number|Contact Name|User Name|Support Ticket)$/i.test(v)&&m[0]===v&&k!=='Custom')continue;
  let a=m.indices[n][0]+m[n].indexOf(v);
- if(generic&&technical.some(([start,end])=>a>=start&&a+v.length<=end))continue;
+ if((generic||k==='Date')&&technical.some(([start,end])=>a>=start&&a+v.length<=end))continue;
  add(a,a+v.length,k,k==='Phone'?(/[a-z]/i.test(v)&&! /\d/.test(v)?'XXXXXXXXXX':v.replace(/[\p{L}\p{N}]/gu,'X')):null);
- if(k==='Name'||k==='Company'){if(v.length>=2&&v.length<=120)phrases.add(v.toLowerCase());}
- if(k==='Name'||k==='Company')for(let w of v.split(/[^\p{L}]+/u))if(w.length>=3&&!/^(the|and|for|from|with|inc|llc|ltd|corp|company|work|order|part|ticket|support|service|customer|sales|please|team|error|issue|system|invoice|purchase|does|not|new|has|was|cannot|when|after|before|open|closed|failed|unable|missing|number|request|case|status|update|print|printing|line|item|details|name|contact|address|email|phone|total|date|amount|description|notes|problem|resolution|steps|expected|actual|results|priority|high|low|medium|production|operations|shipping|billing|report|user|help|desk|portal|page|screen|manager|department|login|access|denied|button)$/i.test(w))aliases.add(w.toLowerCase());
+ if((k==='Name'||k==='Company')&&!/[@\\\d]/.test(v)&&!ordinary.test(v)){if(v.length>=2&&v.length<=120)phrases.add(v.toLowerCase());}
+ if((k==='Name'||k==='Company')&&!/[@\\\d]/.test(v))for(let w of v.split(/[^\p{L}]+/u))if(w.length>=3&&!ordinary.test(w)&&!/^(the|and|for|from|with|inc|llc|ltd|corp|company|work|order|part|ticket|support|service|customer|sales|please|team|error|issue|system|invoice|purchase|does|not|new|has|was|cannot|when|after|before|open|closed|failed|unable|missing|number|request|case|status|update|print|printing|line|item|details|name|contact|address|email|phone|total|date|amount|description|notes|problem|resolution|steps|expected|actual|results|priority|high|low|medium|production|operations|shipping|billing|report|user|help|desk|portal|page|screen|manager|department|login|access|denied|button)$/i.test(w))aliases.add(fold(w));
  }}
 for(let term of new Set(norm(custom).split('\n').map(v=>v.trim()).filter(Boolean))){
  let re=new RegExp(term.replace(/[.*+?^$()|[\]\\]/g,'\\$&'),'giu');scan('Custom',re)}
@@ -50,6 +55,27 @@ scan('Name',new RegExp("\\b("+personWord+")[’']s[ \\t]+(?:desk|email|phone|com
 scan('Name',new RegExp("\\b"+personWord+"[ \\t]+(?:goes by|also called|nickname is)[ \\t]+("+personWord+")\\b","giu"),1);
 scan('Company',new RegExp("(?:^|[\\n.!?][ \\t]*)("+entityWord+"(?:[ \\t]+(?:"+entityWord+"|&)){0,8}?)[ \\t]+is[ \\t]+the[ \\t]+(?:customer|client|vendor|supplier)\\b","giu"),1);
 scan('Company',new RegExp("\\b(?:over at)[ \\t]+("+entity+")(?=[ \\t]+(?:says|said|reported|mentioned|confirmed)\\b)","giu"),1);
+
+// Explicit name rosters, including non-Latin scripts and initials.
+for(const m of s.matchAll(/(?:^|\n)[ \t]*(?:people involved|contacts|participants|affected users|employees|attendees|names)[ \t]*:[ \t]*\n((?:[ \t]*[\p{L}\p{M}.'’ -]{1,80}(?:\n|$)){1,30})/giu)){
+ const start=m.index+m[0].indexOf(m[1]);
+ for(const line of m[1].matchAll(/^[ \t]*([\p{L}\p{M}.'’ -]+?)[ \t]*$/gmu)){
+ const v=line[1].trim();if(!v||ordinary.test(v))continue;
+ const a=start+line.index+line[0].indexOf(v);
+ add(a,a+v.length,'Name');phrases.add(v.toLowerCase());
+ for(const w of v.split(/[^\p{L}\p{M}]+/u))if(w.length>=2&&!/^(de|del|la|le|van|von|da|do)$/i.test(w)&&!ordinary.test(w))aliases.add(fold(w));
+ }}
+scan('Company',/(?:^|\n)[ \t]*([\p{L}\p{M}][\p{L}\p{M} &'’.-]{1,100}?)[ \t]+(?:operates under|does business as|trades as)\b/giu,1);
+scan('Company',/\b(?:paperwork|documents|records|invoices)[ \t]+(?:still[ \t]+)?(?:says?|shows?|lists?)[ \t]+([\p{L}\p{M}][\p{L}\p{M} &'’-]{1,100}?)(?=[,.!?;\n]|$)/giu,1);
+scan('Name',new RegExp("\\b(?:don't tell|tell|ask|contact|until|with|from)[ \\t]+("+personWord+")(?=[ \\t]+(?:to|approves|confirms|reached out|responds|replies|is out of office)\\b)","giu"),1);
+scan('Name',new RegExp("\\b("+personWord+")[ \\t]+(?:initially thought|approves|is out of office|reached out)[ \\t]+","giu"),1);
+scan('Email',/[\p{L}\p{N}._%+-]+[ \t]*\[[ \t]*at[ \t]*\][ \t]*[\p{L}\p{N}-]+(?:[ \t]*\[[ \t]*dot[ \t]*\][ \t]*[\p{L}\p{N}-]+)+/giu);
+scan('Address',/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?[ \t]+(?:[\p{L}.'’-]+[ \t]+){1,5}(?:street|road|avenue|lane|drive|boulevard|st|rd|ave)\b/giu);
+scan('Location',/\b(?:street|road|avenue|lane|drive|boulevard|facility|plant|office|warehouse)[ \t]+in[ \t]+([\p{L}][\p{L}'’-]*(?:[ \t]+[\p{L}][\p{L}'’-]*){0,3}?)(?=[,.;!\n]|$)/giu,1);
+scan('ID',/\b(?:attachment|filename|file name)[ \t]*:[ \t]*([^\n;<>]+?\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip))\b/giu,1);
+scan('Link',/\b[A-Za-z]:\\[^\n;<>]+/g);
+scan('Financial',/[$€£]\s*\d+(?:,\d{3})*(?:\.\d{1,2})?/g);
+
 const digitWord="(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)";
 scan('Phone',new RegExp("\\b"+digitWord+"(?:[ ,.-]+"+digitWord+"){9}\\b","gi"));
 scan('Email',/\b[\w'-]+(?:[ \t]+dot[ \t]+[\w'-]+){0,4}[ \t]+at[ \t]+[\w-]+(?:[ \t]+dot[ \t]+[\w-]+){1,4}\b/gi);
@@ -93,10 +119,10 @@ if(short&&['WO','PO','SO'].includes(k)){
  add(hash>=0?m.index+label.length+hash:start,start+v.length,k,mask);
 }}
 // Compact, spaced, punctuated and mixed-case order abbreviations.
-for(const m of s.matchAll(/\b(w[./]?o\.?|p[./]?o\.?|s[./]?o\.?)[ \t]*(?:[:=#-][ \t]*){0,3}([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi)){
+for(const m of s.matchAll(/\b(w[ ./]?o\.?|p[ ./]?o\.?|s[ ./]?o\.?)[ \t]*(?:[:=#/\-_][ \t]*){0,3}([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi)){
  const [whole,label,v]=m;
  if(!/\d/.test(v))continue;
- const kind=label.replace(/[./]/g,'').toUpperCase();
+ const kind=label.replace(/[ ./]/g,'').toUpperCase();
  add(m.index,m.index+whole.length,kind,kind+'X'.repeat(kind==='PO'?6:5));
 }
 for(const m of s.matchAll(/\b(ticket|case|order|purchaseorder|salesorder|inv|invoice|job|quote|lot|batch|serial|pn|sku|acct)(\d[\w-]*)\b/gi)){
@@ -107,13 +133,13 @@ scan('ID',/\b(?:WO|PO|SO|INV|PN|SKU|INC|TKT|REQ|RMA)[-#]?\d[\w-]*/gi);
 scan('ID',/(?:#|@)[\w.-]*\w|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g,0,true);
 if(strict)scan('ID',/\b(?:\w*\d\w*|[A-Z]{2,}|[A-Z][a-z]+[A-Z]\w*|\w+_\w+)\b/g,0,true);
 scan('ID',/\b(?:[a-z0-9_-]+\\[a-z0-9_.-]+|[\w.-]+\.(?:pdf|xlsx?|docx?|csv|png|jpe?g|zip|txt))\b/gi);
-for(const phrase of phrases){const lower=s.toLowerCase();let i=lower.indexOf(phrase);while(i>=0){const end=i+phrase.length;if(!/[\p{L}\p{N}_]/u.test(i?lower[i-1]:'')&&!/[\p{L}\p{N}_]/u.test(lower[end]||''))add(i,end,'Alias');i=lower.indexOf(phrase,end)}}
-for(let m of s.matchAll(/[\p{L}]+/gu))if(aliases.has(m[0].toLowerCase()))add(m.index,m.index+m[0].length,'Alias');
+for(const phrase of phrases){if(ordinary.test(phrase))continue;const lower=s.toLowerCase();let i=lower.indexOf(phrase);while(i>=0){const end=i+phrase.length;if(!/[\p{L}\p{N}_]/u.test(i?lower[i-1]:'')&&!/[\p{L}\p{N}_]/u.test(lower[end]||''))add(i,end,'Alias');i=lower.indexOf(phrase,end)}}
+for(let m of s.matchAll(/[\p{L}]+/gu))if(aliases.has(fold(m[0]))&&!ordinary.test(m[0]))add(m.index,m.index+m[0].length,'Alias');
 hits.sort((x,y)=>x.a-y.a||y.b-x.b);
 let ranges=[];
 for(let h of hits){let last=ranges.at(-1);if(last&&h.a<last.b){last.b=Math.max(last.b,h.b);last.members.push(h)}else ranges.push({...h,members:[h]})}
 let pos=0,out='',summary={};
-const widths={Company:7,Email:6,Name:6,Alias:4,Location:7,Address:9,Date:6,Network:9,Secret:9,Link:9,Custom:7,WO:5,PO:6,SO:5,Invoice:9,Part:7,ID:5};
+const widths={Financial:9,Company:7,Email:6,Name:6,Alias:4,Location:7,Address:9,Date:6,Network:9,Secret:9,Link:9,Custom:7,WO:5,PO:6,SO:5,Invoice:9,Part:7,ID:5};
 for(let {a,b,k,members} of ranges){
  const raw=s.slice(a,b);
  const exact=members.find(h=>h.a===a&&h.b===b&&h.replacement!==null);
