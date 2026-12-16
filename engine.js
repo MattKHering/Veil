@@ -3,10 +3,10 @@ const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2
 const s=norm(raw), hits=[],aliases=new Set();
 const add=(a,b,k)=>hits.push({a,b,k});
 function scan(k,re,n=0){
- for(const m of s.matchAll(re)){
+ for(const m of s.matchAll(new RegExp(re.source,re.flags.includes('d')?re.flags:re.flags+'d'))){
  let v=m[n].trim();if(!v)continue;
  if(/^(?:PO|SO|WO|PN|SKU|ID|INV|IT|PDF|ERP|API|SQL|UI|USA|Work Order|Purchase Order|Sales Order|Part Number|Ticket Number|Invoice Number|Customer Name|Company Name|Order Number|Serial Number|Contact Name|User Name|Support Ticket)$/i.test(v)&&m[0]===v&&k!=='Custom')continue;
- let a=m.index+m[0].indexOf(v);
+ let a=m.indices[n][0]+m[n].indexOf(v);
  add(a,a+v.length,k);
  if(k==='Name'||k==='Company')for(let w of v.split(/[^\p{L}]+/u))if(w.length>=3&&!/^(the|and|for|from|with|inc|llc|ltd|corp|company|work|order|part|ticket|support|service|customer|sales|please|team|error|issue|system|invoice|purchase|does|not|new|has|was|cannot|when|after|before|open|closed|failed|unable|missing|number|request|case|status|update|print|printing|line|item|details|name|contact|address|email|phone|total|date|amount|description|notes|problem|resolution|steps|expected|actual|results|priority|high|low|medium|production|operations|shipping|billing|report|user|help|desk|portal|page|screen|manager|department|login|access|denied|button)$/i.test(w))aliases.add(w.toLowerCase());
  }}
