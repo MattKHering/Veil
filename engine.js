@@ -1,4 +1,4 @@
-const VEIL_ENGINE_VERSION='8.0';
+const VEIL_ENGINE_VERSION='8.1';
 function scrub(raw,custom,strict=true){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set(),phrases=new Set(),technical=[];
@@ -159,6 +159,23 @@ scan('Name',/\b(?:everyone calls|sometimes uses|signs (?:his|her|their) emails a
 scan('Name',/^[ \t]*\[\d{1,2}:\d{2}(?::\d{2})?\][ \t]*([\p{L}\p{M}\d._-]+):/gmu,1);
 scan('Name',/(?:^|\n)[ \t]*best[,]?[ \t]*\n[ \t]*\n?[ \t]*([\p{L}\p{M}][\p{L}\p{M}.'’ -]{1,79})(?=\n|$)/giu,1);
 
+scan('Email',/[\p{L}\p{N}._%+-]+(?:[ \t]+dot[ \t]+[\p{L}\p{N}._%+-]+)*[ \t]*(?:\[\s*at\s*\]|\{\s*at\s*\})[ \t]*[\p{L}\p{N}-]+(?:[ \t]*(?:\[\s*dot\s*\]|\{\s*dot\s*\})[ \t]*[\p{L}\p{N}-]+)+/giu);
+scan('Email',/[\p{L}\p{N}._%+-]+(?:\([\p{L}\p{N}._%+-]+\))?[ \t]+@[ \t]*[\p{L}\p{N}-]+(?:[ \t]*\.[ \t]*[\p{L}\p{N}-]+)+/giu);
+scan('Email',/[\p{L}\p{N}._+-]+%40[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu);
+scan('Phone',/\b\d{3}\/\d{3}\/\d{4}\b/g);
+scan('Phone',/\(\d{3}\)[ \t]*(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)(?:[ \t,-]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)){6}\b/gi);
+scan('Location',/\b(?:located|facility is|site is)[ \t]+(?:just[ \t]+)?(?:north|south|east|west)[ \t]+of[ \t]+([\p{L}][\p{L} '-]{1,50}?)(?=[,.!;\n]|$)/giu,1);
+scan('Address',/\bintersection of[ \t]+([^\n.;]+?)(?=[.!;\n]|$)/gi,1);
+scan('Financial',/\b\d+(?:\.\d+)?[ \t]+(?:million|billion|thousand)[ \t]+(?:dollars|euros|pounds)\b/gi);
+scan('Financial',/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine|hundred|thousand|million|and)){1,12}[ \t]+(?:dollars?|euros?|pounds?)\b/gi);
+scan('Financial',/[€£$]\s*\d+(?:[.,]\d+)+/g);
+scan('Secret',/\b(?:ClientSecret|USERPROFILE|USERNAME|USERDOMAIN|ComputerName|TENANT_ID|Cookie|service account|database name|databaseName|sessionid)[ \t]*[:=][ \t]*([^\n;]+)/gi,1);
+scan('Link',/\/(?:home|Users|var|mnt|opt|srv)\/[^\n;<>]+/g);
+scan('Link',/\bjdbc:[^\n]+/gi);
+for(const m of s.matchAll(/(?:^|\n)[ \t]*files[ \t]*:[ \t]*\n((?:[^\n]+\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip)\s*(?:\n|$)){1,30})/gi)){
+ const start=m.index+m[0].indexOf(m[1]);for(const line of m[1].matchAll(/^[^\n]+\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip)[ \t]*$/gmi))add(start+line.index,start+line.index+line[0].length,'ID');
+}
+scan('ID',/\b(?:work order|invoice|inv)[ \t]*[:#]?[ \t]+((?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and)){1,15})\b/gi,1);
 const digitWord="(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)";
 scan('Phone',new RegExp("\\b"+digitWord+"(?:[ ,.-]+"+digitWord+"){9}\\b","gi"));
 scan('Email',/\b[\w'-]+(?:[ \t]+dot[ \t]+[\w'-]+){0,4}[ \t]+at[ \t]+[\w-]+(?:[ \t]+dot[ \t]+[\w-]+){1,4}\b/gi);
