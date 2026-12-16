@@ -1,4 +1,4 @@
-const VEIL_ENGINE_VERSION='8.1';
+const VEIL_ENGINE_VERSION='9.0';
 function scrub(raw,custom,strict=true){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set(),phrases=new Set(),technical=[];
@@ -25,6 +25,19 @@ for(const re of [
 /\b\d+(?:\.\d+)?(?:\s*[x×]\s*\d+(?:\.\d+)?){1,3}\s+inches\b/gi,
 /\b(?:duration|retries|available|requested)=\d+(?:\.\d+)?(?:ms)?\b/gi,
 /\bcode=E_[A-Z_0-9]+\b/g
+])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
+
+for(const re of [
+/\b(?:WebSocket close code|exit code|Win32 error|MySQL error|errno)\s+-?\d+\b/gi,
+/\bSQLite error\s+SQLITE_[A-Z_]+\b/g,
+/\bNTSTATUS\s+0x[\da-f]+\b/gi,
+/\bexception\s+[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)+\b/gi,
+/\b(?:signal\s+SIG[A-Z]+|HTTP\/[123](?:\.\d)?|UTF-16LE|SHA-512|AES-256-GCM|RSA-2048|DDR5-\d+)\b/g,
+/\b(?:Debian|Java|TypeScript|PostgreSQL|Docker|Kubernetes|React|OAuth|SAML)\s+v?\d+(?:\.\d+){0,5}\b/gi,
+/\b(?:TCP|UDP)\s+port\s+\d{1,5}\b/gi,
+/\bPCIe\s+\d+(?:\.\d+)?\s+x\d+\b/gi,
+/\b\d+(?:,\d{3})*(?:\.\d+)?\s*(?:GHz|MHz|GiB|MiB|KiB|GB\/s|requested parts|available parts)\b/gi,
+/\b(?:p\d{2,3}\s+latency|reproduced on\s+\d+\s+of\s+\d+\s+attempts|retry count from\s+\d+\s+to\s+\d+|rather than\s+0)\b/gi
 ])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
 
 const ordinary=/^(?:inventory|shipping|production|accounting|support|system|operations|billing|database|application|error|issue|problem|report|totals|floor|customer|work|order|print|printing|quantity|windows|version|http|https|sql|cpu|gpu|ram|net|gb|mb|kb|tb|mac|ipv6|ipv4|framework|enterprise|sqlstate|tls|ssl|gateway|bad|regards|morning|spring|allocation|reconciliation|internal|technical|findings|logs|log|urgent|still|already|apparently|currently|initially|also)$/i;
@@ -176,6 +189,18 @@ for(const m of s.matchAll(/(?:^|\n)[ \t]*files[ \t]*:[ \t]*\n((?:[^\n]+\.(?:xlsx
  const start=m.index+m[0].indexOf(m[1]);for(const line of m[1].matchAll(/^[^\n]+\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip)[ \t]*$/gmi))add(start+line.index,start+line.index+line[0].length,'ID');
 }
 scan('ID',/\b(?:work order|invoice|inv)[ \t]*[:#]?[ \t]+((?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and)){1,15})\b/gi,1);
+
+scan('Email',/[\p{L}\p{N}._%+-]+\s*(?:\(\s*at\s*\)|&#64;|%40)\s*[\p{L}\p{N}-]+(?:\s*(?:\(\s*dot\s*\)|&#46;|%2e|\.)\s*[\p{L}\p{N}-]+)+/giu);
+scan('Phone',/\b\d{3}[ \t]*[•·][ \t]*\d{3}[ \t]*[•·][ \t]*\d{4}\b/gu);
+scan('Phone',/\b\d(?:[ \t]+\d){9}\b/g);
+scan('Location',/\b(?:between|near)\s+([\p{L}][\p{L} '-]{1,40}?)\s+and\s+([\p{L}][\p{L} '-]{1,40}?)(?=[.!;\n]|$)/giu,1);
+scan('Location',/\b(?:between|near)\s+([\p{L}][\p{L} '-]{1,40}?)\s+and\s+([\p{L}][\p{L} '-]{1,40}?)(?=[.!;\n]|$)/giu,2);
+scan('Company',/\b(?:used to be called|legal entity changed to|customers know them as|subcontractor goes by)[ \t]+([\p{L}\p{N}][\p{L}\p{N} &'’.,-]{1,100}?)(?=[ \t]+(?:but|which|and)\b|[.!;\n]|$)/giu,1);
+scan('Link',/\/\/[A-Za-z0-9_-]+\/[^\n;<>]+/g);
+for(const m of s.matchAll(/(?:^|\n)[ \t]*(?:application attachments|attachments)[ \t]*:[ \t]*\n[ \t]*\n?((?:[^\n]+\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip)[ \t]*(?:\n|$)){1,30})/gi)){
+ const a=m.index+m[0].indexOf(m[1]);for(const line of m[1].matchAll(/^[^\n]+\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip)[ \t]*$/gmi))add(a+line.index,a+line.index+line[0].length,'ID');
+}
+
 const digitWord="(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)";
 scan('Phone',new RegExp("\\b"+digitWord+"(?:[ ,.-]+"+digitWord+"){9}\\b","gi"));
 scan('Email',/\b[\w'-]+(?:[ \t]+dot[ \t]+[\w'-]+){0,4}[ \t]+at[ \t]+[\w-]+(?:[ \t]+dot[ \t]+[\w-]+){1,4}\b/gi);
@@ -232,12 +257,72 @@ for(const m of s.matchAll(/\b(ticket|case|order|purchaseorder|salesorder|inv|inv
 }
 scan('ID',/\b(?:WO|PO|SO|INV|PN|SKU|INC|TKT|REQ|RMA)[-#]?\d[\w-]*/gi);
 scan('ID',/(?:#|@)[\w.-]*\w|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g,0,true);
+if(strict)scan('ID',/\p{Nd}+/gu,0,true);
 if(strict)scan('ID',/\b(?:\w*\d\w*|[A-Z]{2,}|[A-Z][a-z]+[A-Z]\w*|\w+_\w+)\b/g,0,true);
 scan('ID',/\b(?:[a-z0-9_-]+\\[a-z0-9_.-]+|[\w.-]+\.(?:pdf|xlsx?|docx?|csv|png|jpe?g|zip|txt))\b/gi);
 for(const phrase of phrases){if(ordinary.test(phrase))continue;const lower=s.toLowerCase();let i=lower.indexOf(phrase);while(i>=0){const end=i+phrase.length;if(!/[\p{L}\p{N}_]/u.test(i?lower[i-1]:'')&&!/[\p{L}\p{N}_]/u.test(lower[end]||''))add(i,end,'Alias');i=lower.indexOf(phrase,end)}}
 // Compact spellings of detected multiword company aliases.
 for(const phrase of phrases){if(!/^[\p{L}]+(?: [\p{L}]+){1,5}$/u.test(phrase))continue;const compact=phrase.replace(/ /g,'');if(compact.length<5)continue;for(const m of s.matchAll(/[\p{L}]+/gu))if(m[0].toLowerCase()===compact)add(m.index,m.index+m[0].length,'Alias')}
 for(let m of s.matchAll(/[\p{L}\p{M}]+/gu))if(aliases.has(fold(m[0]))&&!ordinary.test(m[0]))add(m.index,m.index+m[0].length,'Alias');
+
+// Field-aware masking. Managed spans are excluded from the general prose rules.
+const managed=[],structured=[];
+const keyOf=k=>k.toLowerCase().replace(/[^a-z0-9]/g,'');
+const diagnosticValue=(key,val)=>{
+ const k=keyOf(key);
+ if(k==='status')return /^(?:failed|success|succeeded|pending|completed|error|ok|running|stopped|open|closed)$/i.test(val);
+ if(k==='action')return /^(?:allocate|read|write|update|delete|create|retry|login|logout|print|close|open)$/i.test(val);
+ if(/^(?:windowsversion|pythonversion|applicationversion|version)$/.test(k))return /^(?:v?\d+(?:\.\d+){0,5}(?:-[\w.-]+)?(?:\+[\w.-]+)?|\d{2}H[12])$/i.test(val);
+ if(/^(?:code|errorcode|sqlerror)$/.test(k))return /^(?:-?\d{1,8}|0x[\da-f]+|E_[A-Z0-9_]+|SQLITE_[A-Z0-9_]+)$/i.test(val);
+ return /^(?:httpstatus|requestedquantity|availablequantity|quantity|durationms|processingtime|retrycount|cpuusage|duration|retries|available|requested)$/.test(k)&&/^-?\d+(?:\.\d+)?(?:%|ms)?$/i.test(val);
+};
+const customValues=norm(custom).split('\n').map(v=>v.trim().toLowerCase()).filter(Boolean);
+function structuredField(key,value,a,b,format){
+ let decoded=value;
+ if(format==='json'&&value[0]==='"'){try{decoded=JSON.parse(value)}catch{return}}
+ else if(value[0]==='"'||value[0]==="'")decoded=value.slice(1,-1);
+ const customMatch=customValues.some(v=>String(decoded).toLowerCase().includes(v));
+ if(diagnosticValue(key,String(decoded))&&!customMatch)return;
+ if(keyOf(key)==='errormessage'&&!customMatch){
+  const cleaned=scrub(String(decoded),custom,strict)[0];
+  if(cleaned!==decoded)structured.push({a,b,k:'ID',replacement:format==='json'?JSON.stringify(cleaned):cleaned});
+  return;
+ }
+ const k=keyOf(key);
+ let mask=/^(?:wo|workorder(?:id|number)?)$/.test(k)?'WOXXXXX':/^(?:po|purchaseorder(?:id|number)?)$/.test(k)?'POXXXXXX':/^(?:so|salesorder(?:id|number)?)$/.test(k)?'SOXXXXX':/invoice|unitprice|unitcost/.test(k)?'XXXXXXXXX':/email|firstname|lastname|fullname|contactname/.test(k)?'XXXXXX':/customername|organization|company/.test(k)?'XXXXXXX':'XXXXX';
+ if(format==='json')mask=JSON.stringify(mask);else if(format==='log'&&/^["']/.test(value))mask=value[0]+mask+value[0];
+ structured.push({a,b,k:'ID',replacement:mask});
+}
+for(const m of s.matchAll(/^[ \t]*"([A-Za-z_][A-Za-z0-9_.-]*)"[ \t]*:[ \t]*("(?:\\.|[^"\\\n])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)[ \t]*,?[ \t]*$/gm)){
+ const a=m.index+m[0].indexOf(m[2],m[0].indexOf(':')+1);
+ managed.push([m.index,m.index+m[0].length]);structuredField(m[1],m[2],a,a+m[2].length,'json');
+}
+for(const m of s.matchAll(/^[ \t]*"[A-Za-z_][\w.-]*"[ \t]*:[ \t]*[\[{][ \t]*$/gm))managed.push([m.index,m.index+m[0].length]);
+for(const m of s.matchAll(/<([A-Za-z_][\w.-]*)>([^<>\n]*)<\/\1>/g)){
+ const a=m.index+m[0].indexOf('>')+1;managed.push([m.index,m.index+m[0].length]);structuredField(m[1],m[2],a,a+m[2].length,'xml');
+}
+for(const m of s.matchAll(/^[ \t]*(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z[ \t]+)?(?:INFO|WARN|ERROR|DEBUG|TRACE|FATAL)[ \t]+[^\n]+/gm)){
+ const line=m[0];for(const p of line.matchAll(/\b([A-Za-z_][\w.-]*)=("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s;,]+)/g)){
+  const a=m.index+p.index+p[0].indexOf('=')+1,b=a+p[2].length;managed.push([m.index+p.index,b]);structuredField(p[1],p[2],a,b,'log');
+ }
+}
+const lines=[...s.matchAll(/^[^\n]+/gm)];
+for(let i=0;i<lines.length;i++){
+ const h=lines[i],sep=h[0].includes('|')?'|':h[0].includes(',')?',':null;if(!sep)continue;
+ const keys=h[0].split(sep).map(x=>x.trim());
+ if(keys.length<3||!keys.some(x=>/^(?:WO|PO|SO|customer(?: name| id)?|work order)$/i.test(x))||!keys.some(x=>/^(?:quantity|unit cost|unit price)$/i.test(x)))continue;
+ managed.push([h.index,h.index+h[0].length]);
+ for(let j=i+1;j<lines.length;j++){
+  const l=lines[j];if(s.slice(lines[j-1].index+lines[j-1][0].length,l.index)!=='\n')break;
+  const vals=l[0].split(sep);if(vals.length!==keys.length)break;
+  managed.push([l.index,l.index+l[0].length]);let offset=l.index;
+  for(let k=0;k<vals.length;k++){const v=vals[k].trim();if(v){const a=offset+vals[k].indexOf(v);structuredField(keys[k],v,a,a+v.length,'table');}offset+=vals[k].length+1;}i=j;
+ }
+}
+// Remove generic matches within recognized field spans. Custom value matches are handled above.
+for(let i=hits.length-1;i>=0;i--)if(managed.some(([a,b])=>hits[i].a<b&&hits[i].b>a))hits.splice(i,1);
+hits.push(...structured);
+
 hits.sort((x,y)=>x.a-y.a||y.b-x.b);
 let ranges=[];
 for(let h of hits){let last=ranges.at(-1);if(last&&h.a<last.b){last.b=Math.max(last.b,h.b);last.members.push(h)}else ranges.push({...h,members:[h]})}
