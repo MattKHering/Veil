@@ -1,12 +1,24 @@
-const VEIL_ENGINE_VERSION='6.1';
+const VEIL_ENGINE_VERSION='7.0';
 function scrub(raw,custom,strict=true){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set(),phrases=new Set(),technical=[];
 for(const re of [/\b(?:error(?: code)?|HRESULT|stop code)\s*[:=]?\s*(?:0x[\da-f]+|\d{1,8})\b/gi,/\b(?:HTTP|HTTPS|SQL error)\s+\d{3,5}\b/gi,/\b(?:Windows|macOS|Ubuntu|Android|iOS|version|build|NET)\s+\d[\w.]*(?:[ \t]+\d{2}H[12])?\b/gi,/\b(?:CPU|GPU|RAM|SQL|HTTP|HTTPS|API|ERP|UI|PDF|MAC|IPv[46])\b/g,/\b\d+(?:\.\d+)?\s*(?:seconds?|minutes?|hours?|milliseconds?|labels?|jobs?|attempts?|copies|pages|times|pieces|came out|GB|MB|KB|TB)\b/gi,/\b\d+(?:\.\d+)?(?=%)/g,/\b(?:quantity should be|screen shows|approximately|out of)\s+\d+(?:\.\d+)?\b/gi])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
-const ordinary=/^(?:inventory|shipping|production|accounting|support|system|operations|billing|database|application|error|issue|problem|report|totals|floor|customer|work|order|print|printing|quantity|windows|version|http|https|sql|cpu|gpu|ram|net|gb|mb|kb|tb|mac|ipv6|ipv4|still|already|apparently|currently|initially|also)$/i;
+for(const re of [
+/\bHTTP(?:\/[123](?:\.\d)?)?\s+[1-5]\d{2}(?:[ \t]+(?:Bad Gateway|Not Found|Internal Server Error|Service Unavailable|Unauthorized|Forbidden|OK|Gateway Timeout))?/gi,
+/\bSQLSTATE\s+[A-Z0-9]{5}\b/gi,
+/\b(?:SQL Server error|error code)\s+(?:\d{1,8}|[A-Z][A-Z0-9_]{2,40})\b/gi,
+/\b(?:application version|version|\.NET Framework|NET Framework|TLS|SSL)\s+v?\d+(?:\.\d+){0,5}(?:-[a-z0-9]+(?:\.[a-z0-9]+)*)?\b/gi,
+/\bWindows\s+\d+(?:\s+(?:Enterprise|Professional|Pro|Home|Education|Server))?(?:\s+\d{2}H[12])?\b/gi,
+/\b\d{2}-bit operating system\b/gi,
+/\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*(?:ms|seconds|milliseconds)\b/gi,
+/\b\d+\s+(?:transactions|failed|were allocated)\b/gi,
+/\b(?:the other|tested)\s+\d+\b/gi
+])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
+const ordinary=/^(?:inventory|shipping|production|accounting|support|system|operations|billing|database|application|error|issue|problem|report|totals|floor|customer|work|order|print|printing|quantity|windows|version|http|https|sql|cpu|gpu|ram|net|gb|mb|kb|tb|mac|ipv6|ipv4|framework|enterprise|sqlstate|tls|ssl|gateway|bad|regards|morning|spring|still|already|apparently|currently|initially|also)$/i;
 const fold=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const grammatical=(a,b)=>/^(?:will|may)$/i.test(s.slice(a,b))&&/^\s+(?:try|check|look|send|call|test|update|run|restart|review|follow|contact|be|have|do|get|make|need|not|let|see|return|confirm|wait)\b/i.test(s.slice(b))||/^hope$/i.test(s.slice(a,b))&&/^\s+(?:this|that|it|we|you|they|to|for)\b/i.test(s.slice(b));
-const add=(a,b,k,replacement=null)=>{if((k==='Alias'||k==='Name')&&grammatical(a,b))return;hits.push({a,b,k,replacement})};
+const markVerb=(a,b)=>/^mark$/i.test(s.slice(a,b))&&/^\s+(?:this|that|it|them|the|these|those)\b/i.test(s.slice(b));
+const add=(a,b,k,replacement=null)=>{if((k==='Alias'||k==='Name')&&markVerb(a,b))return;if((k==='Alias'||k==='Name')&&technical.some(([start,end])=>a>=start&&b<=end))return;if((k==='Alias'||k==='Name')&&grammatical(a,b))return;hits.push({a,b,k,replacement})};
 
 function scan(k,re,n=0,generic=false){
  for(const m of s.matchAll(new RegExp(re.source,re.flags.includes('d')?re.flags:re.flags+'d'))){
@@ -15,7 +27,7 @@ function scan(k,re,n=0,generic=false){
  if(k==='Name'&&/^(?:he|she|they|we|i|it|you|customer|client|user|someone|anyone|everyone|the|this|that)$/i.test(v))continue;
  if(/^(?:PO|SO|WO|PN|SKU|ID|INV|IT|PDF|ERP|API|SQL|UI|USA|Work Order|Purchase Order|Sales Order|Part Number|Ticket Number|Invoice Number|Customer Name|Company Name|Order Number|Serial Number|Contact Name|User Name|Support Ticket)$/i.test(v)&&m[0]===v&&k!=='Custom')continue;
  let a=m.indices[n][0]+m[n].indexOf(v);
- if((generic||k==='Date')&&technical.some(([start,end])=>a>=start&&a+v.length<=end))continue;
+ if((generic||k==='Date'||k==='Name'||k==='Network')&&technical.some(([start,end])=>a>=start&&a+v.length<=end))continue;
  add(a,a+v.length,k,k==='Phone'?(/[a-z]/i.test(v)&&! /\d/.test(v)?'XXXXXXXXXX':v.replace(/[\p{L}\p{N}]/gu,'X')):null);
  if((k==='Name'||k==='Company')&&!/[@\\\d]/.test(v)&&!ordinary.test(v)){if(v.length>=2&&v.length<=120)phrases.add(v.toLowerCase());}
  if((k==='Name'||k==='Company')&&!/[@\\\d]/.test(v))for(let w of v.split(/[^\p{L}]+/u))if(w.length>=3&&!ordinary.test(w)&&!/^(the|and|for|from|with|inc|llc|ltd|corp|company|work|order|part|ticket|support|service|customer|sales|please|team|error|issue|system|invoice|purchase|does|not|new|has|was|cannot|when|after|before|open|closed|failed|unable|missing|number|request|case|status|update|print|printing|line|item|details|name|contact|address|email|phone|total|date|amount|description|notes|problem|resolution|steps|expected|actual|results|priority|high|low|medium|production|operations|shipping|billing|report|user|help|desk|portal|page|screen|manager|department|login|access|denied|button)$/i.test(w))aliases.add(fold(w));
@@ -77,6 +89,34 @@ scan('ID',/\b(?:attachment|filename|file name)[ \t]*:[ \t]*([^\n;<>]+?\.(?:xlsx?
 scan('Link',/\b[A-Za-z]:\\[^\n;<>]+/g);
 scan('Financial',/[$€£]\s*\d+(?:,\d{3})*(?:\.\d{1,2})?/g);
 
+
+// Names in a roster introduced after the list, or in a closing signature.
+for(const m of s.matchAll(/(?:^|\n)((?:[ \t]*[\p{L}\p{M}][\p{L}\p{M}.'’ -]{0,79}\n){2,30})[ \t]*\n?[ \t]*(?:those|these|they)[ \t]+(?:are|were)[ \t]+the[ \t]+(?:folks|people|contacts|users|participants)[ \t]+involved\b/giu)){
+ const start=m.index+m[0].indexOf(m[1]);
+ for(const line of m[1].matchAll(/^[ \t]*([\p{L}\p{M}.'’ -]+?)[ \t]*$/gmu)){
+  const v=line[1].trim();if(!v||ordinary.test(v))continue;
+  const a=start+line.index+line[0].indexOf(v);add(a,a+v.length,'Name');phrases.add(v.toLowerCase());
+  for(const w of v.split(/[^\p{L}\p{M}]+/u))if(w.length>=2&&!/^(de|del|la|le|van|von|da|do)$/i.test(w)&&!ordinary.test(w))aliases.add(fold(w));
+  const initial=v.match(/^((?:\p{L}\.){1,4})/u);if(initial)aliases.add(fold(initial[1].replace(/\./g,'')));
+ }
+}
+scan('Name',/(?:^|\n)[ \t]*(?:regards|kind regards|best regards|thanks|thank you|sincerely)[,!.]?[ \t]*\n[ \t]*\n?[ \t]*([\p{L}\p{M}][\p{L}\p{M}.'’ -]{0,79})(?=\n|$)/giu,1);
+scan('Company',/\b(?:she[’']s|he[’']s|they[’']re|she is|he is|they are)[ \t]+with[ \t]+([\p{L}\p{M}][\p{L}\p{M} &'’-]{1,100}?)(?=[,.;!\n]|$)/giu,1);
+scan('Company',/\b(?:formerly known as|previously known as|sister company is|parent company is|also known as|doing business as)[ \t]+([\p{L}\p{M}][\p{L}\p{M} &'’-]{1,100}?)(?=[ \t]+(?:but|and|although|which|where)\b|[,.!;\n]|$)/giu,1);
+for(const m of s.matchAll(/(?:^|\n)[ \t]*([\p{L}\p{M}.'’ -]+(?:[ \t]*,[ \t]*[\p{L}\p{M}.'’ -]+){1,5}[ \t]+and[ \t]+[\p{L}\p{M}.'’ -]+?)[ \t]+(?:are all|are)[ \t]+the[ \t]+same[ \t]+(?:customer|company|client)\b/giu)){
+ const offset=m.index+m[0].indexOf(m[1]);for(const p of m[1].matchAll(/[^,]+?(?=[ \t]+and[ \t]+|,|$)/gi)){const v=p[0].replace(/^[ \t]*and[ \t]+/i,'').trim();if(!v)continue;const a=offset+p.index+p[0].indexOf(v);add(a,a+v.length,'Company');phrases.add(v.toLowerCase());}
+}
+scan('Email',/[\p{L}\p{N}._%+-]+\([\p{L}\p{N}._%+-]+\)@[\w-]+(?:\.[\w-]+)+/giu);
+scan('Email',/[\p{L}\p{N}._%+-]+(?:[ \t]+dot[ \t]+[\p{L}\p{N}._%+-]+)*[ \t]+at[ \t]+[\p{L}\p{N}-]+(?:[ \t]+dot[ \t]+[\p{L}\p{N}-]+)+/giu);
+scan('Phone',/\((?:zero|oh|one|two|three|four|five|six|seven|eight|nine)(?:[ \t]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)){2}\)[ \t]*\d{3}[-. ]?\d{4}\b/gi);
+scan('Address',/(?:^|\n)[ \t]*(?:suite|unit|apt|apartment|floor)[ \t]+(?:\d+[a-z]?|(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and|[- ]){1,40})[ \t]*(?=\n|$)/gi);
+scan('Location',/(?:^|\n)[ \t]*([\p{L}][\p{L} .'-]{1,50},[ \t]*[\p{L}][\p{L} .'-]{1,50})(?=\n[ \t]*\d{5}(?:-\d{4})?\b)/giu,1);
+scan('Location',/\b(?:location|facility|office|plant|site)[ \t]+is[ \t]+(?:just[ \t]+)?(?:outside|near|in|at)[ \t]+([\p{L}][\p{L} '-]{1,50}?)(?=[,.!;\n]|$)/giu,1);
+scan('Financial',/\b(?:USD|EUR|GBP|CAD|AUD)[ \t]+\d+(?:,\d{3})*(?:\.\d{1,2})?/gi);
+scan('Financial',/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)(?:[ -]+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|and)){0,12}[ \t]+(?:dollars|euros|pounds)\b/gi);
+scan('ID',/\b(?:file attached|attached file|attachment|filename|file name)[ \t]*:[ \t]*([^\n;<>]+?\.(?:xlsx?|docx?|pdf|csv|txt|png|jpe?g|zip))\b/giu,1);
+scan('Secret',/\b(?:database|user[ \t]+id|uid|server|data source|initial catalog|pwd)[ \t]*=[ \t]*([^;\n]+)/gi,1);
+
 const digitWord="(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)";
 scan('Phone',new RegExp("\\b"+digitWord+"(?:[ ,.-]+"+digitWord+"){9}\\b","gi"));
 scan('Email',/\b[\w'-]+(?:[ \t]+dot[ \t]+[\w'-]+){0,4}[ \t]+at[ \t]+[\w-]+(?:[ \t]+dot[ \t]+[\w-]+){1,4}\b/gi);
@@ -103,7 +143,7 @@ scan('Name',/^[ \t]*([\p{Lu}][\p{L}'’-]{2,})[ \t]*$/gmu,1);
 scan('Name',/\b(?!(?:Job|Order|Work|Purchase|Sales|Part|Serial|Invoice|Ticket|Case|Customer|Account|Quote|Lot|Batch|Expected|Actual|Error|Tracking|Asset|Contact|Reference|Project|Material|Device|Item|Product)\b)[\p{Lu}][\p{Ll}'’-]+(?: +(?:[A-Z]\. |van |de )?[\p{Lu}][\p{Ll}'’-]+){1,3}\b/gu);
 const fields=/\b(invoice|inv|work[ -]?order|w\/?o|purchase[ -]?order|p\.?\/?o\.?|sales?[ -]?order|s\/?o|ticket|case|incident|part(?:[ -]?(?:number|no))?|p\/n|pn|sku|item|serial|s\/n|sn|job|quote|order|batch|lot|tracking|shipment|rma|account|acct|customer(?:[ -]?acct)?|asset|device|model|product|contract|reference|ref|id|drawing|estimate|project|material|equipment|routing|employee|tax|cage|uei|duns|code)\b([ \t]*(?:number|num|no\.?|id|code)?[ \t]*[:=#-]?[ \t]*#?[ \t]*)([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi;
 for(let m of s.matchAll(fields)){
-let [whole,label,sep,v]=m;if(!/\d/.test(v)&&!/[#:=]|\w/i.test(sep)&&!/^[A-Z]{3,}$/.test(v))continue;
+let [whole,label,sep,v]=m;if(/^code$/i.test(label)&&technical.some(([a,b])=>m.index>=a&&m.index+whole.length<=b))continue;if(!/\d/.test(v)&&!/[#:=]|\w/i.test(sep)&&!/^[A-Z]{3,}$/.test(v))continue;
 let k=/^inv/i.test(label)?'Invoice':/^(work|w\/?o)/i.test(label)?'WO':/^(purchase|p\.?\/?o)/i.test(label)?'PO':/^(sale|s\/?o)/i.test(label)?'SO':/^(part|p\/?n|sku|item)/i.test(label)?'Part':'ID';
 const widths={WO:5,PO:6,SO:5,Invoice:9,Part:7,ID:5};
 let mask='X'.repeat(widths[k]);
@@ -135,6 +175,8 @@ scan('ID',/(?:#|@)[\w.-]*\w|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g,0,true);
 if(strict)scan('ID',/\b(?:\w*\d\w*|[A-Z]{2,}|[A-Z][a-z]+[A-Z]\w*|\w+_\w+)\b/g,0,true);
 scan('ID',/\b(?:[a-z0-9_-]+\\[a-z0-9_.-]+|[\w.-]+\.(?:pdf|xlsx?|docx?|csv|png|jpe?g|zip|txt))\b/gi);
 for(const phrase of phrases){if(ordinary.test(phrase))continue;const lower=s.toLowerCase();let i=lower.indexOf(phrase);while(i>=0){const end=i+phrase.length;if(!/[\p{L}\p{N}_]/u.test(i?lower[i-1]:'')&&!/[\p{L}\p{N}_]/u.test(lower[end]||''))add(i,end,'Alias');i=lower.indexOf(phrase,end)}}
+// Compact spellings of detected multiword company aliases.
+for(const phrase of phrases){if(!/^[\p{L}]+(?: [\p{L}]+){1,5}$/u.test(phrase))continue;const compact=phrase.replace(/ /g,'');if(compact.length<5)continue;for(const m of s.matchAll(/[\p{L}]+/gu))if(m[0].toLowerCase()===compact)add(m.index,m.index+m[0].length,'Alias')}
 for(let m of s.matchAll(/[\p{L}]+/gu))if(aliases.has(fold(m[0]))&&!ordinary.test(m[0]))add(m.index,m.index+m[0].length,'Alias');
 hits.sort((x,y)=>x.a-y.a||y.b-x.b);
 let ranges=[];
