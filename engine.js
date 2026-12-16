@@ -1,3 +1,4 @@
+const VEIL_ENGINE_VERSION='6.1';
 function scrub(raw,custom,strict=true){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set(),phrases=new Set(),technical=[];
