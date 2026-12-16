@@ -1,0 +1,67 @@
+function scrub(raw,custom,strict=true){
+const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
+const s=norm(raw), hits=[],aliases=new Set();
+const add=(a,b,k)=>hits.push({a,b,k});
+function scan(k,re,n=0){
+ for(const m of s.matchAll(re)){
+ let v=m[n].trim();if(!v)continue;
+ if(/^(?:PO|SO|WO|PN|SKU|ID|INV|IT|PDF|ERP|API|SQL|UI|USA|Work Order|Purchase Order|Sales Order|Part Number|Ticket Number|Invoice Number|Customer Name|Company Name|Order Number|Serial Number|Contact Name|User Name|Support Ticket)$/i.test(v)&&m[0]===v&&k!=='Custom')continue;
+ let a=m.index+m[0].indexOf(v);
+ add(a,a+v.length,k);
+ if(k==='Name'||k==='Company')for(let w of v.split(/[^\p{L}]+/u))if(w.length>=3&&!/^(the|and|for|from|with|inc|llc|ltd|corp|company|work|order|part|ticket|support|service|customer|sales|please|team|error|issue|system|invoice|purchase|does|not|new|has|was|cannot|when|after|before|open|closed|failed|unable|missing|number|request|case|status|update|print|printing|line|item|details|name|contact|address|email|phone|total|date|amount|description|notes|problem|resolution|steps|expected|actual|results|priority|high|low|medium|production|operations|shipping|billing|report|user|help|desk|portal|page|screen|manager|department|login|access|denied|button)$/i.test(w))aliases.add(w.toLowerCase());
+ }}
+for(let term of new Set(norm(custom).split('\n').map(v=>v.trim()).filter(Boolean))){
+ let re=new RegExp(term.replace(/[.*+?^$()|[\]\\]/g,'\\$&'),'giu');scan('Custom',re)}
+
+const word = "[\\p{L}][\\p{L}\\p{M}'’&-]*";
+const boundaryWord = "(?!(?:a|an|the|at|from|in|on|with|to|for|and|by|when|that|issue|ticket|reported|called|contact|spoke|works)\\b)";
+const entityWord = boundaryWord + word;
+const entity = entityWord + "(?:[ \\t]+" + entityWord + "){0,5}?";
+const suffix = "(?:llc|llp|ltd|inc|plc|corp(?:oration)?)";
+const reportingVerb = "(?:reported|called|asked|said|emailed|confirmed|requested|noticed|wrote)";
+// Clear grammatical boundaries allow lowercase names and organizations to be matched separately.
+const affiliation = new RegExp("\\b(" + entityWord + "(?:[ \\t]+" + entityWord + "){0,3})[ \\t]+(?:at|from)[ \\t]+(?:the[ \\t]+)?(" + entity + "(?:,?[ \\t]+" + suffix + ")?)(?=[ \\t]+" + reportingVerb + "\\b)", "giu");
+scan('Name', affiliation, 1);
+scan('Company', affiliation, 2);
+scan('Company', new RegExp("\\b(" + entity + ",?[ \\t]+" + suffix + ")\\b", "giu"), 1);
+scan('Location', new RegExp("\\b(?:at|from|in|to|near|inside)[ \\t]+(?:the[ \\t]+)?(" + entity + ")[ \\t]+(?:plant|facility|warehouse|campus|branch|depot|office)\\b", "giu"), 1);
+
+scan('Secret',/\b(?:gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|sk-[a-z0-9_-]{16,}|AKIA[A-Z0-9]{16}|eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+)\b/gi);
+scan('Secret',/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g);
+scan('Secret',/\b(?:password|passwd|api[ _-]?key|access[ _-]?token|authorization|secret|token)\s*[:=]\s*[^\n;,]+/gi);
+scan('Link',/(?:https?:\/\/|www\.|ftp:\/\/|\\\\)[^\s<>"]+/gi);
+scan('Email',/(?<![\w.+%-])[\w.+%-]+@[\w.-]+/gi);
+scan('Network',/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d+|:\d+)?\b|\b(?:[\da-f]{2}[:-]){5}[\da-f]{2}\b|(?<![\w:])(?:[a-f\d]{0,4}:){2,7}[a-f\d]{0,4}(?![\w:])|\b(?:[\w-]+\.)+(?:co|com|org|net|io|biz|edu|gov|us|uk|ca|local|internal|dev|app|tech|mil|ai|info)\b/gi);
+scan('Address',/\b(?:\d{1,6}[ \t]+(?:[\w.'-]+[ \t]+){1,7}(?:road|rd|street|st|ave|avenue|lane|ln|drive|dr|boulevard|blvd|way|highway|hwy|court|ct|pkwy|parkway|circle|cir)|P\.?O\.? Box \d+)\b[^;\n|]*/gi);
+scan('Location',/\b[A-Z][a-z]+(?: [A-Z][a-z]+){0,3},? [A-Z]{2} \d{5}(?:-\d{4})?\b/g);
+scan('Date',/\b(?:\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?|\d{1,2}:\d\d(?:[ :]\d\d)?(?: ?[ap]m)?)\b/gi);
+scan('Phone',/(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\b\d{3})[ .-]?\d{3}[ .-]?\d{4}\b(?: *(?:ext\.?|x) *\d+)?|\+\d(?:[ ().-]*\d){7,14}|\b\d{3}[-.]\d{4}\b/gi);
+scan('ID',/\b(?:[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}|\d{3}-\d\d-\d{4})\b/gi);
+scan('Company',/\b(?:company(?: name)?|organization|client|vendor|customer(?: name)?|supplier|employer|business|account name|manufacturer|bill to|ship to|site|facility|plant|location|division|department|address|city|tenant|domain|server|hostname|machine|project)\s*[:=][ \t]*([^|;\n<>]{1,120})/gi,1);
+scan('Name',/\b(?:requested by|created by|assigned to|reported by|submitted by|approved by|technician|request[eo]r|contact(?: name)?|full name|name|user(?:name)?|owner|employee|caller|agent|attn|from|to|cc|rep|operator)\s*[:=][ \t]*([^|;\n<>]{1,90})/gi,1);
+scan('Company',/\b(?:[A-Z][\w&'.-]*[ \t]+){0,5}[A-Z][\w&'.-]*,?[ \t]+(?:Inc|Ltd|LLC|LLP|PLC|Corp|Corporation|Company|Co|Manufacturing|Industries|Solutions|Technologies|Systems|Hospital|Enterprises|Group|Services|Fabrication|Engineering|Logistics|Products|Supply|Metals|Works|Tooling)\b\.?/g);
+scan('Company',/\b(?:at|for|from|with|company|customer|client|vendor|supplier|by) +([A-Z][\w&'.-]*(?: +[A-Z][\w&'.-]*){0,4})/g,1);
+scan('Name',/\b(?:Hi|Hello|Dear|Hey|Thanks|Regards|Contact|Call|Ask|Mr|Mrs|Ms|Dr|called|contact|ask|spoke to|assigned to|emailed|reported by)[,.! ]+[ \t\n]*([\p{Lu}][\p{L}'’-]+(?: +[\p{Lu}][\p{L}'’-]+){0,2})/gu,1);
+scan('Name',/\b([\p{Lu}][\p{L}'’-]+) +(?:reported|said|called|asked|sent|needs|requested|confirmed|emailed|from|at|noticed|is having|cannot|can't|wrote|here)\b/gu,1);
+scan('Name',/^[ \t]*([\p{Lu}][\p{L}'’-]{2,})[ \t]*$/gmu,1);
+scan('Name',/\b[\p{Lu}][\p{Ll}'’-]+(?: +(?:[A-Z]\. |van |de )?[\p{Lu}][\p{Ll}'’-]+){1,3}\b/gu);
+const fields=/\b(invoice|inv|work[ -]?order|w\/?o|purchase[ -]?order|p\.?\/?o\.?|sales?[ -]?order|s\/?o|ticket|case|incident|part(?:[ -]?(?:number|no))?|p\/n|pn|sku|item|serial|s\/n|sn|job|quote|order|batch|lot|tracking|shipment|rma|account|customer|asset|device|model|product|contract|reference|ref|id|drawing|estimate|project|material|equipment|routing|employee|tax|cage|uei|duns|code)\b([ \t]*(?:number|num|no\.?|id|code)?[ \t]*[:=#-]?[ \t]*#?[ \t]*)([a-z0-9_]+(?:[-./_][a-z0-9_]+)*)/gi;
+for(let m of s.matchAll(fields)){
+let [whole,label,sep,v]=m;if(!/\d/.test(v)&&!/[#:=]|\w/i.test(sep)&&!/^[A-Z]{3,}$/.test(v))continue;
+let k=/^inv/i.test(label)?'Invoice':/^(work|w\/?o)/i.test(label)?'WO':/^(purchase|p\.?\/?o)/i.test(label)?'PO':/^(sale|s\/?o)/i.test(label)?'SO':/^(part|p\/?n|sku|item)/i.test(label)?'Part':'ID';
+if(k==='WO' && /\d/.test(v))add(m.index,m.index+whole.length,k);
+else add(m.index+whole.length-v.length,m.index+whole.length,k)}
+scan('ID',/\b(?:WO|PO|SO|INV|PN|SKU|INC|TKT|REQ|RMA)[-#]?\d[\w-]*/gi);
+scan('ID',/(?:#|@)[\w.-]+|\b[\w]+(?:[./-][\w]+)+\b(?<!\.)/g);
+if(strict)scan('ID',/\b(?:\w*\d\w*|[A-Z]{2,}|[A-Z][a-z]+[A-Z]\w*|\w+_\w+)\b/g);
+scan('ID',/\b(?:[a-z0-9_-]+\\[a-z0-9_.-]+|[\w.-]+\.(?:pdf|xlsx?|docx?|csv|png|jpe?g|zip|txt))\b/gi);
+for(let m of s.matchAll(/[\p{L}]+/gu))if(aliases.has(m[0].toLowerCase()))add(m.index,m.index+m[0].length,'Alias');
+hits.sort((x,y)=>x.a-y.a||y.b-x.b);
+let ranges=[];
+for(let h of hits){let last=ranges.at(-1);if(last&&h.a<last.b)last.b=Math.max(last.b,h.b);else ranges.push(h)}
+let pos=0,out='',seen=new Map(),counts={},summary={};
+for(let {a,b,k} of ranges){summary[k]=(summary[k]||0)+1;let key=s.slice(a,b).toLowerCase();if(k==='WO' && /\d/.test(key)){out+=s.slice(pos,a)+'[WO '+key.replace(/^(?:work[ -]?order|w\/?o)\b[ \t]*(?:number|num|no\.?|id|code)?[ \t]*[:=#-]?[ \t]*#?[ \t]*/i,'').replace(/[a-z0-9]/gi,'x')+']';pos=b;continue}if(!seen.has(key)){counts[k]=(counts[k]||0)+1;seen.set(key,'['+k+' '+counts[k]+']')}
+out+=s.slice(pos,a)+seen.get(key);pos=b}
+return [out+s.slice(pos),ranges.length,summary]}
+
+if(typeof module !== 'undefined') module.exports={scrub};
