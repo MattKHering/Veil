@@ -1,0 +1,27 @@
+/* Compact toolbar popup; existing site styles are reused. */
+body.extension-popup{width:400px;max-width:100%;min-height:350px;max-height:600px;overflow-y:auto;font-size:13px}
+.extension-popup .header-inner{padding:5px 12px}
+.extension-popup .brand{font-size:19px}
+.extension-popup main{padding:9px 10px 10px}
+.extension-popup .intro{margin-bottom:8px;align-items:center}
+.extension-popup h1{font-size:19px;margin:0}
+.extension-popup .workspace{grid-template-columns:1fr;gap:8px}
+.extension-popup .panel-head{min-height:34px;padding:3px 9px}
+.extension-popup h2{font-size:13px}
+.extension-popup textarea{height:105px;min-height:75px;max-height:250px;resize:vertical;font-size:13px;padding:8px 9px;line-height:1.45}
+.extension-popup .panel-footer{padding:5px 9px;gap:5px;flex-wrap:wrap}
+.extension-popup .actions{gap:4px}
+.extension-popup button{font-size:12px;min-height:30px;padding:4px 8px;white-space:normal}
+.extension-popup #active-engine{flex:1}
+.extension-popup summary{font-size:12px;min-height:29px;padding:6px 9px}
+.extension-popup .settings-body{padding:0 9px 9px}
+.extension-popup #terms{height:65px;min-height:50px;margin:5px 0}
+.extension-popup .message{font-size:11px;padding:5px 9px}
+.extension-popup .review-footer{padding:7px 9px;gap:7px}
+.extension-popup .check{font-size:12px}
+.extension-popup .review-note{font-size:11px;padding:0 9px 7px}
+.extension-popup .review-actions{padding:0 5px 3px}
+.extension-popup .summary-list{padding:0 9px 7px;font-size:11px}
+.extension-popup .site-footer{font-size:10px;margin-top:7px}
+.extension-popup dialog{padding:12px}
+.extension-popup .result-panel[data-ready="false"]{display:none}

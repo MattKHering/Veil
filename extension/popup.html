@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; script-src 'self'; style-src 'self'">
+<title>Veil — Sanitizer</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="popup.css">
+<script defer src="engine.js"></script>
+<script defer src="engine-110.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body class="extension-popup">
+<header><div class="header-inner"><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M0 5h9l9 24-2 4h-5zm13 0h9l3 8-5 12zm13 0h10l-8 20-2-5 3-8z"/></svg><span>Veil</span><span class="brand-divider"></span><span class="brand-label">Ticket sanitizer</span></div><button id="help" class="quiet">Help</button></div></header>
+<main>
+<div class="intro"><div><h1>Sanitizer</h1></div><span class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3"/></svg>Local processing</span></div>
+<div class="workspace">
+<section class="panel" aria-labelledby="source-title">
+<div class="panel-head"><h2 id="source-title">Original text</h2><button id="sample" class="quiet">Try an example</button></div>
+<textarea id="source" aria-labelledby="source-title" placeholder="Paste a ticket, email or work order here." autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+<div class="panel-footer"><span id="count" class="muted">0 characters</span><div class="actions"><button id="clear" class="secondary" disabled>Clear all</button><button id="go" class="primary" disabled>Sanitize</button></div></div>
+<div class="panel-footer"><span id="active-engine" class="muted" role="status">Engine 1.9 · Aggressive</span><button id="engine-toggle" class="secondary" type="button" aria-pressed="false">Enable Engine 1.10</button></div>
+<div id="input-status" class="message" role="status"></div>
+<details id="settings"><summary>Additional redaction settings</summary><div class="settings-body"><label for="terms">Custom words or phrases</label><p>Names, nicknames, project codes or other details to remove. Enter one per line.</p><textarea id="terms" placeholder="Example Company&#10;Internal project name" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea><label class="check"><input type="checkbox" id="strict" checked><span>Strict detection<small>Also masks unlabelled numbers and codes. Turning this off may miss identifiers.</small></span></label></div></details>
+</section>
+<section class="panel result-panel" id="result-panel" aria-labelledby="result-title" data-ready="false">
+<div class="panel-head"><h2 id="result-title" tabindex="-1">Sanitized text</h2><span id="result-count" class="muted"></span></div>
+<div id="empty" class="empty"><p>Your sanitized ticket will appear here.</p><span>Paste text and select Sanitize to get started.</span></div>
+<textarea id="output" aria-labelledby="result-title" hidden autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+<div id="review" hidden>
+<div id="status" class="message" role="status"></div>
+<div class="review-tools"><details class="breakdown"><summary>What was removed</summary><div id="summary" class="summary-list"></div></details><div class="actions review-actions"><button id="manual" class="quiet">Redact selection</button><button id="rescan" class="quiet">Check again</button></div></div>
+<p id="check" class="message" role="status"></p>
+<div class="review-footer"><label class="check"><input type="checkbox" id="approved"><span>I reviewed the text for sensitive details.</span></label><button id="copy" class="primary" disabled>Copy text</button></div>
+<p class="review-note">You can edit the result directly. Automated redaction can miss details.</p>
+</div>
+</section>
+</div>
+<footer class="site-footer">No uploads or application storage. Closing this popup clears the ticket. <span>Use only in an approved environment.</span> <span id="engine-version"></span></footer>
+</main>
+<dialog id="help-dialog" aria-labelledby="help-title"><h2 id="help-title">Using Veil</h2><ol><li>Paste a ticket in Original text.</li><li>Add known sensitive names or phrases under Additional redaction settings.</li><li>Select Sanitize, then read and edit the result.</li><li>Confirm your review and copy the sanitized text.</li></ol><p>Work orders such as <code>wo 1111</code> become <code>WOXXXXX</code>. Sensitive values are replaced with uppercase X masks. Common order prefixes and phone formatting are retained. Mask widths are fixed by category rather than the original identifier length (except phone formatting). Custom terms match literally, ignoring case, including within words.</p><p>Clear all removes both text fields and settings, not your device clipboard. Sanitizing again replaces edited output.</p><p>Veil uses rules, not AI. Rules can miss sensitive information. No FedRAMP authorization or compliance assessment is claimed.</p><button id="close" class="primary">Close</button></dialog>
+</body></html>
