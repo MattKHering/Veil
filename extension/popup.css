@@ -25,3 +25,28 @@ body.extension-popup{width:400px;max-width:100%;min-height:350px;max-height:600p
 .extension-popup .site-footer{font-size:10px;margin-top:7px}
 .extension-popup dialog{padding:12px}
 .extension-popup .result-panel[data-ready="false"]{display:none}
+
+/* Mini Matt lives in the toolbar popup; no images or remote resources. */
+.extension-popup header{position:sticky;top:0;z-index:10}
+.mascot-header{display:flex;align-items:center;gap:7px}
+.mascot-area{display:flex;align-items:center;gap:4px;flex:none}
+.extension-popup .mascot-button{padding:0;min-height:0;width:54px;height:54px;display:block;flex:none;background:transparent;border:0;border-radius:8px}
+.mascot-button:focus-visible{outline:2px solid var(--focus)}
+.mascot{display:block;width:100%;height:100%;overflow:visible}
+.mascot-caption{font-size:10px;color:var(--muted);max-width:60px;line-height:1.2}
+.mascot-body{transform-origin:48px 94px;animation:mascot-breathe 3.2s ease-in-out infinite}
+.mascot-eyes{transform-origin:50px 38px;animation:mascot-blink 4.8s linear infinite}
+.mascot-arm{transform-origin:65px 67px;animation:mascot-idle-arm 4.4s ease-in-out infinite}
+.mascot-stars{opacity:0}
+.mascot-area[data-state="working"] .mascot-arm{animation:mascot-scrape .22s ease-in-out infinite alternate}
+.mascot-area[data-state="done"] .mascot-arm,.mascot-area[data-state="wave"] .mascot-arm{animation:mascot-wave .42s ease-in-out 3 alternate}
+.mascot-area[data-state="done"] .mascot-body{animation:mascot-hop .5s ease-in-out 2}
+.mascot-area[data-state="done"] .mascot-stars,.mascot-area[data-state="wave"] .mascot-stars{animation:mascot-sparkle .65s ease-in-out 2}
+@keyframes mascot-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.98)}}
+@keyframes mascot-blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+@keyframes mascot-idle-arm{0%,80%,100%{transform:rotate(0)}90%{transform:rotate(-8deg)}}
+@keyframes mascot-scrape{from{transform:rotate(-30deg)}to{transform:rotate(22deg)}}
+@keyframes mascot-wave{from{transform:rotate(-25deg)}to{transform:rotate(16deg)}}
+@keyframes mascot-hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes mascot-sparkle{0%,100%{opacity:0}40%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.mascot-body,.mascot-eyes,.mascot-arm,.mascot-stars{animation:none!important}}

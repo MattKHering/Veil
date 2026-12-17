@@ -13,7 +13,34 @@
 <script defer src="app.js"></script>
 </head>
 <body class="extension-popup">
-<header><div class="header-inner"><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M0 5h9l9 24-2 4h-5zm13 0h9l3 8-5 12zm13 0h10l-8 20-2-5 3-8z"/></svg><span>Veil</span><span class="brand-divider"></span><span class="brand-label">Ticket sanitizer</span></div><button id="help" class="quiet">Help</button></div></header>
+<header><div class="header-inner"><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M0 5h9l9 24-2 4h-5zm13 0h9l3 8-5 12zm13 0h10l-8 20-2-5 3-8z"/></svg><span>Veil</span><span class="brand-divider"></span><span class="brand-label">Ticket sanitizer</span></div><div class="mascot-header"><div class="mascot-area" id="mascot-area" data-state="idle">
+<button type="button" id="mascot-wave" class="mascot-button" aria-label="Wave to the Veil mascot" title="Say hello to Mini Matt">
+<svg class="mascot" viewBox="0 0 100 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<ellipse cx="48" cy="94" rx="28" ry="4" fill="#526477" opacity=".2"/>
+<g class="mascot-body" stroke="#282c35" stroke-width="1.6" stroke-linejoin="round">
+<path d="M36 77L33 91Q30 96 38 96H46L49 84 53 96H62Q68 96 66 91L63 77Z" fill="#35465e"/>
+<path d="M32 92Q29 96 31 98H46V94L38 91ZM54 93V98H69Q71 96 66 92Z" fill="#26313d"/>
+<path d="M32 59Q22 64 24 77L34 81 37 75 37 86Q49 90 65 85L66 65 57 59Z" fill="#303b4a"/>
+<path d="M33 62L42 72 49 64 56 72 63 62" fill="#53677e"/><path d="M49 65V86" fill="none" stroke="#93abc5"/>
+<path d="M54 74L59 72 64 74V78Q62 81 59 82Q56 81 54 78Z" fill="#7eb6d9" stroke="none"/><path d="M56 77L58 79 62 75" fill="none" stroke="#fff" stroke-width="1.4"/>
+<path d="M39 53V62Q49 70 58 61V52" fill="#e8a477"/>
+<g class="mascot-head">
+<path d="M24 33Q17 29 17 40Q18 48 25 47M73 33Q81 30 81 40Q80 48 73 47" fill="#efb38c"/>
+<path d="M23 25Q25 13 48 13Q74 12 75 32L72 48Q69 61 50 65Q30 62 24 48Z" fill="#f4bd93"/>
+<path d="M22 35Q13 24 22 13Q26 7 35 9Q44 0 57 7Q78 6 78 27L74 36 70 23Q54 28 38 19Q32 28 24 31Z" fill="#543725"/>
+<path d="M23 21Q37 4 58 13M30 16Q44 8 61 17M42 12Q56 8 68 19" stroke="#94613b" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+<path d="M30 33Q36 29 42 32M56 32Q63 29 69 33" stroke="#674329" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+<g class="mascot-eyes" stroke="none"><ellipse cx="36" cy="38" rx="5.3" ry="5" fill="#fff"/><ellipse cx="63" cy="38" rx="5.3" ry="5" fill="#fff"/><circle cx="37" cy="38" r="3.4" fill="#6795b6"/><circle cx="63" cy="38" r="3.4" fill="#6795b6"/><circle cx="37" cy="38" r="1.7" fill="#253644"/><circle cx="63" cy="38" r="1.7" fill="#253644"/><circle cx="35.8" cy="36.7" r="1" fill="#fff"/><circle cx="61.8" cy="36.7" r="1" fill="#fff"/></g>
+<path d="M25 44Q30 51 38 45Q48 42 57 45Q68 51 73 43L70 52Q63 64 49 65Q33 63 27 52Z" fill="#65452e" stroke="#503524"/>
+<path d="M39 50Q49 56 59 50Q56 59 49 59Q42 59 39 50Z" fill="#442b28" stroke="none"/><path d="M41 51Q49 54 57 51L56 54Q49 56 42 54Z" fill="#fff" stroke="none"/>
+<path d="M46 43Q49 46 52 43" stroke="#cb865e" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M30 52L34 57M64 53L61 59M46 61L47 63" fill="none" stroke="#a37046" stroke-width="1.1"/>
+</g>
+<path d="M29 68Q19 69 20 79L27 84Q33 84 34 78" fill="#3b4958"/><path d="M26 77Q32 76 35 81Q36 87 29 86Q23 84 26 77Z" fill="#f4bd93"/>
+<g class="mascot-arm"><path d="M63 65Q70 63 74 55L81 59Q79 73 68 78L63 73Z" fill="#3b4958"/><path d="M76 57L81 45Q83 42 86 46L88 53 82 61Z" fill="#efb38c"/><g transform="rotate(17 84 47)"><rect x="81" y="29" width="6.5" height="24" rx="2.5" fill="#285c91"/><path d="M70 12H98L95 23Q91 30 84 31Q75 30 73 23Z" fill="#c9d7e2"/><path d="M70 12H98L96 16H71Z" fill="#f5f7fa"/><path d="M75 25L93 25" stroke="#8ba0b2" stroke-width="1"/></g></g>
+</g>
+<g class="mascot-stars" fill="#e6ad40"><path d="M83 6L85 11 90 13 85 15 83 20 81 15 76 13 81 11Z"/><path d="M9 30L11 34 15 36 11 38 9 42 7 38 3 36 7 34Z"/><circle cx="94" cy="43" r="2.2"/></g>
+</svg></button><span id="mascot-caption" class="mascot-caption" aria-hidden="true">Ready</span></div><button id="help" class="quiet">Help</button></div></div></header>
 <main>
 <div class="intro"><div><h1>Sanitizer</h1></div><span class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3"/></svg>Local processing</span></div>
 <div class="workspace">

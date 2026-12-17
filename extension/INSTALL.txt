@@ -1,4 +1,4 @@
-Veil browser extension 1.0.0
+Veil browser extension 1.1.0
 
 Chrome or Edge (desktop)
 1. Extract this ZIP into a permanent folder.
@@ -12,3 +12,5 @@ Both engines are included. Engine 1.9 is the default; select Enable Engine 1.10 
 Use only in an approved environment. Review output for confidential details before copying.
 The extension is not published in a browser store and has not been independently assessed for FedRAMP compliance.
 Closing the popup discards the working ticket. Clear all does not erase the OS clipboard.
+
+Mini Matt is animated in the toolbar header. Click him to wave; he reacts to completed sanitization. Reduced-motion settings are respected.

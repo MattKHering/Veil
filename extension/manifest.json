@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Veil — Ticket Sanitizer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local ticket sanitization with aggressive and context-aware engines.",
   "action": {
     "default_title": "Veil Sanitizer",
