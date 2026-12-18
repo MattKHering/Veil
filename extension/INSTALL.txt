@@ -1,4 +1,4 @@
-Veil browser extension 1.1.0
+Veil browser extension 1.2.0
 
 Chrome or Edge (desktop)
 1. Extract this ZIP into a permanent folder.
@@ -14,3 +14,5 @@ The extension is not published in a browser store and has not been independently
 Closing the popup discards the working ticket. Clear all does not erase the OS clipboard.
 
 Mini Matt is animated in the toolbar header. Click him to wave; he reacts to completed sanitization. Reduced-motion settings are respected.
+
+Optional Index mode replaces detected values with numbered labels such as [Name 1]. Matching values of the same type reuse a number for that run; no index mapping is saved.

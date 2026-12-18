@@ -1,5 +1,5 @@
 const VEIL_ENGINE_110_VERSION='1.10';
-function scrub110(raw,custom,strict=true){
+function scrub110(raw,custom,strict=true,indexMode=false,indexState=new Map()){
 const norm=x=>x.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[\u2010-\u2015]/g,'-');
 const s=norm(raw), hits=[],aliases=new Set(),phrases=new Set(),technical=[];
 for(const re of [/\b(?:error(?: code)?|HRESULT|stop code)\s*[:=]?\s*(?:0x[\da-f]+|\d{1,8})\b/gi,/\b(?:HTTP|HTTPS|SQL error)\s+\d{3,5}\b/gi,/\b(?:Windows|macOS|Ubuntu|Android|iOS|version|build|NET)\s+\d[\w.]*(?:[ \t]+\d{2}H[12])?\b/gi,/\b(?:CPU|GPU|RAM|SQL|HTTP|HTTPS|API|ERP|UI|PDF|MAC|IPv[46])\b/g,/\b\d+(?:\.\d+)?\s*(?:seconds?|minutes?|hours?|milliseconds?|labels?|jobs?|attempts?|copies|pages|times|pieces|came out|GB|MB|KB|TB)\b/gi,/\b\d+(?:\.\d+)?(?=%)/g,/\b(?:quantity should be|screen shows|approximately|out of)\s+\d+(?:\.\d+)?\b/gi])for(const m of s.matchAll(re))technical.push([m.index,m.index+m[0].length]);
@@ -101,6 +101,9 @@ scan('Location', new RegExp("\\b(?:at|from|in|to|near|inside)[ \\t]+(?:(?:the|th
 const personWord = "(?!(?:the|a|an|this|that|he|she|they|we|i|it|someone|anyone|customer|client|user|support|team|staff|company|vendor|about|regarding|at|from|in|on|for|to|with|and|is|was|are|were|said|reported|mentioned|confirmed|called|asked|wrote|explained|stated|noted|noticed|today|yesterday|tomorrow|morning|afternoon)\\b)" + word;
 const person = personWord + "(?:[ \\t]+" + personWord + "){0,2}?";
 const timeBoundary = "(?:this[ \\t]+(?:morning|afternoon|evening|week)|today|yesterday|last[ \\t]+(?:night|week)|about|regarding|because|and|said|reported|called|mentioned|confirmed|asked|explained|stated)";
+// A caller and requested person are separate names, even in lowercase notes.
+scan('Name',new RegExp("\\b("+personWord+")[ \\t]+called[ \\t]+and[ \\t]+asked[ \\t]+for[ \\t]+","giu"),1);
+scan('Name',new RegExp("\\bcalled[ \\t]+and[ \\t]+asked[ \\t]+for[ \\t]+("+person+")(?=[,.!?;\\n]|[ \\t]+(?:was|is|but|who|and)\\b|$)","giu"),1);
 const casualCompany = new RegExp("\\b(?:call[ \\t]+from|heard[ \\t]+from|spoke[ \\t]+(?:to|with)|talked[ \\t]+(?:to|with)|email[ \\t]+from|message[ \\t]+from)[ \\t]+(" + person + ")[ \\t]+(?:at|from)[ \\t]+(?:the[ \\t]+)?(" + entity + ")(?=[ \\t]+" + timeBoundary + "\\b|[,.!?;\\n]|$)", "giu");
 scan('Name',casualCompany,1);
 scan('Company',casualCompany,2);
@@ -290,6 +293,42 @@ const diagnosticValue=(key,val)=>{
  if(/^(?:code|errorcode|sqlerror)$/.test(k))return /^(?:-?\d{1,8}|0x[\da-f]+|E_[A-Z0-9_]+|SQLITE_[A-Z0-9_]+)$/i.test(val);
  return /^(?:httpstatus|requestedquantity|availablequantity|quantity|durationms|processingtime|retrycount|cpuusage|duration|retries|available|requested)$/.test(k)&&/^-?\d+(?:\.\d+)?(?:%|ms)?$/i.test(val);
 };
+// Index state exists only for the duration of one sanitization. Each type has its own sequence.
+const indexKey=value=>String(value).normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+function indexedToken(kind,value){
+ let key=indexKey(value);
+ if(kind==='Phone'&&/^[+\d\s()./•·-]+$/.test(key))key=key.replace(/\D/g,'');
+ const prefix={WO:/^(?:work[ -]?order|w[ ./]?o\.?)\s*[:=#./_-]*\s*/i,PO:/^(?:purchase[ -]?order|p[ ./]?o\.?)\s*[:=#./_-]*\s*/i,SO:/^(?:sales?[ -]?order|s[ ./]?o\.?)\s*[:=#./_-]*\s*/i,Invoice:/^(?:invoice|inv)\s*[:=#./_-]*\s*/i,Part:/^(?:part(?:[ -]?number)?|p\/?n|sku|item)\s*[:=#./_-]*\s*/i,Ticket:/^ticket\s*[:=#./_-]*\s*/i}[kind];
+ if(prefix&&/\d/.test(key)){const m=key.match(prefix);if(m&&(m[0].match(/[\s:=#./_-]$/)||/^\d/.test(key.slice(m[0].length))))key=key.slice(m[0].length);}
+ if(['WO','PO','SO','Invoice','Part','Ticket','ID'].includes(kind))key=key.replace(/^#\s*/,'');
+ // Secret values retain case rather than being folded.
+ if(kind==='Secret')key=String(value).trim();
+ let values=indexState.get(kind);
+ if(!values){values=new Map();indexState.set(kind,values)}
+ if(!values.has(key))values.set(key,values.size+1);
+ return '['+kind+' '+values.get(key)+']';
+}
+function structuredKind(key){
+ const k=keyOf(key);
+ if(/^(?:wo|workorder(?:id|number)?)$/.test(k))return 'WO';
+ if(/^(?:po|purchaseorder(?:id|number)?)$/.test(k))return 'PO';
+ if(/^(?:so|salesorder(?:id|number)?)$/.test(k))return 'SO';
+ if(/(?:price|cost|amount|total)/.test(k))return 'Financial';
+ if(/invoice/.test(k))return 'Invoice';
+ if(/^(?:ticket|ticketid|ticketnumber)$/.test(k))return 'Ticket';
+ if(/^(?:part|partnumber|partid|sku|pn|item|itemnumber)$/.test(k))return 'Part';
+ if(/(?:email)/.test(k))return 'Email';
+ if(/(?:phone|telephone|mobile|fax)/.test(k))return 'Phone';
+ if(/^(?:firstname|lastname|fullname|contactname|name|contact|user|username|employee|caller|owner)$/.test(k))return 'Name';
+ if(/^(?:customername|organization|company(?:name)?|customer|vendor(?:name)?|supplier(?:name)?|client(?:name)?)$/.test(k))return 'Company';
+ if(/(?:password|passwd|secret|token|apikey|authorization|cookie)/.test(k))return 'Secret';
+ if(/(?:address)/.test(k))return 'Address';
+ if(/(?:date|timestamp)/.test(k))return 'Date';
+ if(/(?:location|city|site|facility)/.test(k))return 'Location';
+ if(/(?:url|link|path)/.test(k))return 'Link';
+ if(/(?:ipaddress|hostname|domain|macaddress)/.test(k))return 'Network';
+ return 'ID';
+}
 const customValues=norm(custom).split('\n').map(v=>v.trim().toLowerCase()).filter(Boolean);
 function structuredField(key,value,a,b,format){
  let decoded=value;
@@ -298,6 +337,11 @@ function structuredField(key,value,a,b,format){
  const customMatch=customValues.some(v=>String(decoded).toLowerCase().includes(v));
  if(diagnosticValue(key,String(decoded))&&!customMatch)return;
  if(keyOf(key)==='errormessage'&&!customMatch){
+  if(indexMode){
+   const masked=scrub110(String(decoded),custom,strict)[0];
+   if(masked!==decoded)structured.push({a,b,k:'ID',replacement:format==='json'?JSON.stringify(masked):masked,indexed:()=>{const [cleaned]=scrub110(String(decoded),custom,strict,true,indexState);return format==='json'?JSON.stringify(cleaned):format==='log'&&/^["']/.test(value)?value[0]+cleaned+value[0]:cleaned;}});
+   return;
+  }
   const cleaned=scrub110(String(decoded),custom,strict)[0];
   if(cleaned!==decoded)structured.push({a,b,k:'ID',replacement:format==='json'?JSON.stringify(cleaned):cleaned});
   return;
@@ -305,7 +349,7 @@ function structuredField(key,value,a,b,format){
  const k=keyOf(key);
  let mask=/^(?:wo|workorder(?:id|number)?)$/.test(k)?'WOXXXXX':/^(?:po|purchaseorder(?:id|number)?)$/.test(k)?'POXXXXXX':/^(?:so|salesorder(?:id|number)?)$/.test(k)?'SOXXXXX':/invoice|unitprice|unitcost/.test(k)?'XXXXXXXXX':/email|firstname|lastname|fullname|contactname/.test(k)?'XXXXXX':/customername|organization|company/.test(k)?'XXXXXXX':'XXXXX';
  if(format==='json')mask=JSON.stringify(mask);else if(format==='log'&&/^["']/.test(value))mask=value[0]+mask+value[0];
- structured.push({a,b,k:'ID',replacement:mask});
+ structured.push({a,b,k:'ID',replacement:mask,indexKind:customMatch?'Custom':structuredKind(key),indexed:()=>{const token=indexedToken(customMatch?'Custom':structuredKind(key),decoded);return format==='json'?JSON.stringify(token):format==='log'&&/^["']/.test(value)?value[0]+token+value[0]:token;}});
 }
 for(const m of s.matchAll(/^[ \t]*"([A-Za-z_][A-Za-z0-9_.-]*)"[ \t]*:[ \t]*("(?:\\.|[^"\\\n])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)[ \t]*,?[ \t]*$/gm)){
  const a=m.index+m[0].indexOf(m[2],m[0].indexOf(':')+1);
@@ -342,6 +386,43 @@ let ranges=[];
 for(let h of hits){let last=ranges.at(-1);if(last&&h.a<last.b){last.b=Math.max(last.b,h.b);last.members.push(h)}else ranges.push({...h,members:[h]})}
 let pos=0,out='',summary={};
 const widths={Financial:9,Company:7,Email:6,Name:6,Alias:4,Location:7,Address:9,Date:6,Network:9,Secret:9,Link:9,Custom:7,WO:5,PO:6,SO:5,Invoice:9,Part:7,ID:5};
+const identityTypes=new Map(),resolvedIdentityTypes=new Map();
+if(indexMode)for(const h of hits){
+ if(h.k!=='Name'&&h.k!=='Company')continue;
+ const value=s.slice(h.a,h.b);
+ for(const candidate of [value,...value.split(/[^\p{L}\p{M}]+/u)]){
+  if(!candidate)continue;
+  const key=indexKey(candidate),types=identityTypes.get(key)||new Set();
+  types.add(h.k);identityTypes.set(key,types);
+ }
+}
+function indexKind(k,raw,members,a,b){
+ const full=members.filter(h=>h.a===a&&h.b===b);
+ const has=type=>full.some(h=>h.k===type);
+ if(members.some(h=>h.k==='Custom'))return 'Custom';
+ // An exact specific identifier takes priority over generic overlapping detections.
+ for(const type of ['Secret','Email','Phone','WO','PO','SO','Invoice','Part','Link','Network','Address','Financial','Date','Location'])if(has(type))return type;
+ if(has('Name')&&has('Company')){
+  return /(?:\b(?:llc|llp|inc|corp|ltd|plc|company|corporation)\.?$)/i.test(raw)||/\b(?:company|customer|organization|vendor|supplier|client)(?: name)?\s*[:=]\s*$/i.test(s.slice(Math.max(0,a-80),a))?'Company':'Name';
+ }
+ if(has('Name'))return 'Name';
+ if(has('Company'))return 'Company';
+ if(k==='Alias'||has('Alias')){
+  const types=resolvedIdentityTypes.get(indexKey(raw))||identityTypes.get(indexKey(raw));
+  if(types?.size===1)return [...types][0];
+  return 'Alias';
+ }
+ if(k==='ID'&&(/^ticket(?:\s*[:#=-]*\s*)\d/i.test(raw)||/\bticket\s*[:#=-]*\s*$/i.test(s.slice(Math.max(0,a-30),a))))return 'Ticket';
+ return k;
+}
+// Resolve direct mentions before rendering, so a repeated alias uses the same type
+// even if an older, weaker rule also classified its first occurrence as a company.
+if(indexMode)for(const {a,b,k,members} of ranges){
+ const raw=s.slice(a,b),kind=indexKind(k,raw,members,a,b);
+ if(!['Name','Company'].includes(kind)||!members.some(h=>h.a===a&&h.b===b&&h.k===kind))continue;
+ const key=indexKey(raw),types=resolvedIdentityTypes.get(key)||new Set();
+ types.add(kind);resolvedIdentityTypes.set(key,types);
+}
 for(let {a,b,k,members} of ranges){
  const raw=s.slice(a,b);
  const exact=members.find(h=>h.a===a&&h.b===b&&h.replacement!==null);
@@ -350,6 +431,10 @@ for(let {a,b,k,members} of ranges){
  if(exact&&!hasCustom){k=exact.k;replacement=exact.replacement}
  else if(k==='Name'&&!/\s/u.test(raw)){replacement='XXXX'}
  else replacement='X'.repeat(widths[k]||7);
+ if(indexMode){
+  if(exact?.indexed){ replacement=exact.indexed();k=exact.indexKind||'ID'; }
+  else { k=indexKind(k,raw,members,a,b);replacement=indexedToken(k,raw); }
+ }
  summary[k]=(summary[k]||0)+1;
  out+=s.slice(pos,a)+replacement;pos=b;
 }
