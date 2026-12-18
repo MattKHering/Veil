@@ -1,4 +1,4 @@
-Veil browser extension 1.2.0
+Veil browser extension 1.2.1
 
 Chrome or Edge (desktop)
 1. Extract this ZIP into a permanent folder.
